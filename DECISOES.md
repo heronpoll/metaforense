@@ -81,3 +81,41 @@ Registro de pontos em que a especificação (`DOCUMENT_FORENSICS_SPEC.md`) foi a
 **Reversível:** se a calibração com documentos reais (pós-homologação) mostrar que a direção inversa também é útil como sinal de baixa severidade, pode ser reintroduzida como uma regra separada ou com penalidade menor.
 
 ---
+
+## DEC-07 — Extrator de revisões deduplica por conteúdo (xref híbrido não é revisão)
+
+**Data:** 18/09/2026
+
+**Contexto:** testando o extrator interno de revisões (spec 11.7.2) contra `corpus/limpos/01_word_salvar.pdf` — um PDF real exportado pelo Word/Acrobat, sem qualquer edição posterior — a varredura literal de `%%EOF` encontrou **2** marcadores. Investigando, o segundo `%%EOF` fecha uma seção de trailer com `xref 0 0` (tabela clássica vazia) e `/Prev` + `/XRefStm` apontando para a mesma tabela/objetos da primeira seção — é um **arquivo de referência híbrida** (xref clássico + stream de xref, ISO 32000-1 §7.5.8.4), recurso comum em exportações do Word/Acrobat para compatibilidade com leitores antigos. As duas truncagens abrem com **exatamente o mesmo conteúdo de página** (mesmo hash). Seguindo a spec ao pé da letra, isso contaria como `structure.eof_count = 2`, disparando STRU-001 ("o arquivo guarda mais de uma versão de si mesmo") em praticamente todo PDF gerado por Word/Acrobat — falso positivo massivo, não um caso raro.
+
+**Decisão:** `infra/revisions/extract.py` ganhou `revisoes_logicas()`, que processa as revisões brutas e **colapsa revisões consecutivas cujo conjunto de hashes de página é idêntico** ao da anterior. Essa lista deduplicada é a fonte de verdade tanto para `revisions.count`/`content_divergence` quanto para `structure.eof_count` — não a contagem bruta de `%%EOF`.
+
+**Por quê:** encontrado por teste de integração rodando o extrator contra um documento real (não fizera diferença nos PDFs sintéticos, que não têm essa característica de xref híbrido). Sem essa correção, o eixo "Cobertura"/"Score" ficaria sistematicamente injusto com o tipo de PDF mais comum do mundo corporativo.
+
+**Impacto:** o normalizador (build_mnd.py) deve sempre usar `revisoes_logicas()`, nunca `enumerar_revisoes()` bruto, como fonte de `eof_count`.
+
+---
+
+## DEC-08 — Atribuição da assinatura à revisão usa a lista bruta, não a deduplicada
+
+**Data:** 18/09/2026
+
+**Contexto:** testando `infra/executors/pyhanko_exec.py` contra o corpus sintético de assinatura, `revisions_after` sempre saía 0, mesmo em arquivos com edição comprovada após a assinatura. Causa: a própria assinatura não muda o conteúdo de nenhuma página (só acrescenta o dicionário de assinatura), então a revisão que a contém tem o mesmo hash de página da revisão anterior e é removida pela deduplicação do DEC-07 — quebrando o cálculo de "quantas revisões vieram depois da assinatura", que precisa da fronteira exata de bytes onde a assinatura termina.
+
+**Decisão:** a atribuição da assinatura à sua revisão, e a contagem de `revisions_after`/`changes_after`, usam a lista de revisões **brutas processadas** (uma por `%%EOF` real, sem deduplicar), não `revisoes_logicas()`. A deduplicação por conteúdo continua sendo a fonte correta para `structure.eof_count`/`revisions.count` (STRU-001/002/013), mas não se aplica à análise de assinatura, que depende da posição literal de byte.
+
+**Por quê:** encontrado testando contra os 3 cenários sintéticos de assinatura (corrompido / alterado depois / alteração benigna) e corrigido antes de prosseguir — sem essa correção, SIG-004 nunca dispararia.
+
+---
+
+## DEC-09 — `metadata.ids` usa o par /ID do trailer (pikepdf), não xmpMM:DocumentID/InstanceID
+
+**Data:** 18/09/2026
+
+**Contexto:** na primeira versão do normalizador, `metadata.ids` (usado por META-013, "par /ID do trailer divergente") foi construído a partir de `xmpMM:DocumentID`/`xmpMM:InstanceID` do XMP -- por engano: são dois conceitos de PDF diferentes. O par `/ID` do trailer são dois valores hexadecimais no próprio dicionário trailer (o que META-013 pede); `xmpMM:DocumentID`/`InstanceID` são campos de metadados XMP usados por META-010, uma regra diferente. O ExifTool, além disso, não expõe o `/ID` do trailer em `-j` por padrão.
+
+**Decisão:** `metadata.ids` agora é lido diretamente do trailer via pikepdf (`pdf.trailer["/ID"]`), numa função separada (`_ler_trailer_id`). META-010 continua usando `metadata.xmp["xmpMM:DocumentID"]`/`["xmpMM:InstanceID"]` do dicionário XMP, sem relação com `metadata.ids`.
+
+**Por quê:** bug encontrado inspecionando a saída do normalizador contra um documento real antes da homologação.
+
+---
