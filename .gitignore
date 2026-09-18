@@ -1,0 +1,29 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+htmlcov/
+.coverage
+
+# Build e distribuicao (spec secao 19)
+build/
+dist/
+
+# Ferramentas forenses embarcadas (ExifTool, qpdf, Poppler) -- binarios de
+# terceiros baixados conforme SETUP_GUIDE.md, nao versionados (241 MB).
+# Cada maquina de desenvolvimento os obtem localmente; o build final (MVP 8)
+# os copia para dist/MetaForense/tools/.
+tools/
+
+# Saida bruta exploratoria do harvest_corpus.py (spec MVP 0) -- regeneravel,
+# nao e artefato versionado.
+corpus/harvest/
+
+# Runtime da aplicacao (spec 16.2) -- nunca deve existir dentro do repositorio,
+# mas por seguranca:
+tmp/
+diagnostico/

@@ -1,0 +1,87 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "metaforense"
+version = "0.1.0"
+description = "Analise forense de metadados e integridade de documentos PDF — uso interno Banco da Amazonia S.A."
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+license = { text = "Proprietary — uso interno Banco da Amazonia S.A." }
+
+dependencies = [
+    "PySide6>=6.8,<7",
+    "pikepdf>=10.13",
+    "pyHanko[image-support,opentype]>=0.36",
+    "pypdfium2>=4.30",
+    "pdfplumber>=0.11",
+    "Pillow>=10.4",
+    "reportlab>=4.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-qt>=4.4",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pyinstaller>=6.21",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["metaforense"]
+
+[tool.mypy]
+python_version = "3.13"
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+
+# Camada de dominio: sem I/O, sem Qt — modo estrito, sem excecoes.
+[[tool.mypy.overrides]]
+module = "metaforense.domain.*"
+strict = true
+
+# Demais camadas: verificacao de tipos em modo normal (nao --strict).
+[[tool.mypy.overrides]]
+module = "metaforense.infra.*"
+strict = false
+
+[[tool.mypy.overrides]]
+module = "metaforense.app.*"
+strict = false
+
+[[tool.mypy.overrides]]
+module = "metaforense.ui.*"
+strict = false
+
+# Bibliotecas de terceiros usadas em scripts/ (geracao do corpus sintetico)
+# sem stubs de tipo publicados.
+[[tool.mypy.overrides]]
+module = ["asn1crypto.*", "pyhanko_certvalidator.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+minversion = "8.3"
+testpaths = ["tests"]
+qt_api = "pyside6"
+
+[tool.coverage.run]
+source = ["src/metaforense/domain"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true

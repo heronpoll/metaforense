@@ -1,0 +1,110 @@
+# CLAUDE.md — MetaForense
+
+Guia de contexto para qualquer sessão de desenvolvimento (humana ou de IA) neste repositório.
+
+## Fonte de verdade
+
+**[DOCUMENT_FORENSICS_SPEC.md](DOCUMENT_FORENSICS_SPEC.md)** é a especificação funcional e técnica oficial, aprovada pelo responsável pelo projeto (Jânio Heron Neves — Banco da Amazônia S.A.). Contém visão de produto, arquitetura, o Modelo Normalizado do Documento (MND), as 54 regras de negócio, a metodologia do Score de Integridade, requisitos de segurança e o roadmap do MVP. Nenhum requisito ali pode ser reinterpretado ou "melhorado" por iniciativa própria — divergências encontradas durante a implementação são levantadas e decididas antes de codificar em torno delas, e registradas em `DECISOES.md`.
+
+## As 9 invariantes
+
+Violar qualquer uma é falha grave. Se uma instrução de desenvolvimento conflitar com alguma delas, o trabalho para e o responsável é avisado — nunca se segue em frente.
+
+1. **A aplicação nunca abre conexão de rede.** Nenhum socket, em nenhum caminho de execução, em nenhuma circunstância. Vale para o código da aplicação; o ambiente de desenvolvimento pode usar pip normalmente.
+2. **O arquivo original nunca é alterado.** É aberto somente leitura, copiado, fechado, e todas as ferramentas rodam sobre a cópia.
+3. **Nenhum executor recebe o caminho do original.** Imposto por tipo: `OriginalPath` e `WorkingPath` são tipos distintos e a assinatura de todo executor aceita apenas `WorkingPath`.
+4. **Nada é persistido.** Não há histórico, banco, cache de análise ou lista de recentes. Após a emissão do relatório, tudo é purgado — memória e disco.
+5. **Regras nunca falam com ferramentas.** O único insumo do motor de regras é o Modelo Normalizado do Documento (MND).
+6. **Dado ausente nunca vira aprovação.** Regra sem o dado de que depende retorna `NAO_AVALIADA` e reduz a cobertura — nunca `NAO_DISPARADA`.
+7. **Logs nunca contêm conteúdo de documento.** Só códigos, hashes, offsets, contagens e durações.
+8. **Nenhum texto gerado automaticamente usa** "falso", "verdadeiro", "fraudulento", "autêntico" ou "adulterado". A conclusão sobre o documento é do analista humano.
+9. **A aplicação não valida assinaturas digitais.** Verifica apenas a integridade do arquivo assinado. Nenhuma chamada a truststore, cadeia de certificação, CRL ou OCSP pode existir no código.
+
+## Stack aprovado
+
+| Camada | Escolha |
+|---|---|
+| Linguagem | Python 3.12 |
+| UI | PySide6 6.8+ (LGPL v3) |
+| Empacotamento | PyInstaller 6.21+, modo `--onedir` (obrigatório — nunca `--onefile`) |
+| Relatório PDF | ReportLab 4.x |
+| Testes | pytest + pytest-qt |
+| Qualidade | ruff (regras padrão + `I` isort + `B` bugbear), mypy (`--strict` na camada de domínio) |
+
+Nenhuma dependência nova sem consultar o responsável pelo projeto.
+
+## Regra de dependência entre camadas
+
+```
+apresentação → aplicação → domínio → infraestrutura
+```
+
+Cada camada conhece **apenas** a camada imediatamente abaixo dela. Em particular:
+
+- `domain/` não importa nada de `infra/` nem de Qt/PySide6 — é 100% testável sem I/O.
+- `app/` (orquestrador, config, reporting) conhece `domain/` e `infra/`, nunca `ui/`.
+- `ui/` (telas, widgets, viewmodels) fala com `app/` exclusivamente por sinais Qt emitidos de worker thread; nenhuma operação de I/O roda na thread de interface.
+- `infra/` (intake, executors, parsers, normalizer, toolchain, rendering, diagnostics) não conhece `domain/rules` nem `domain/scoring` — produz o MND e para.
+
+`mypy --strict` é obrigatório em `src/metaforense/domain/`; modo normal nas demais camadas.
+
+## Paleta BASA e tipografia (spec §4.11)
+
+| Uso | Cor |
+|---|---|
+| Barra de título, botão primário, links | Verde escuro `#003C2D` |
+| Marca / acento sobre fundo escuro | Verde claro `#00E12D` |
+| Fundo da aplicação | `#F4F5F1` |
+| Superfície de cartão | `#FFFFFF` |
+| Borda | `#DDE2D8` |
+| Texto primário | `#1A1F1B` |
+| Texto secundário | `#4F5A4D` |
+| Texto terciário | `#6B7569` |
+
+Severidade (escala própria, independente da marca):
+
+| Severidade | Cor | Fundo de etiqueta |
+|---|---|---|
+| Crítica / Alta | `#A3261C` | `#F8E3E0` |
+| Média | `#B26A00` (texto `#8A5200`) | `#FBEFD9` |
+| Baixa / Informativa / OK | `#1F6B4A` | `#E6F1EA` |
+
+Tipografia: `'Segoe UI', system-ui, sans-serif`. Cor nunca é o único canal de informação (rótulo textual e/ou forma sempre acompanham). Contraste mínimo 4.5:1 para texto corrido, 3:1 acima de 24px. Alvos de clique com no mínimo 38px de altura. Zero animação decorativa. Conformidade com tema claro/escuro do Windows.
+
+## Método de trabalho
+
+- Uma etapa do roadmap por vez (MVP 0 → MVP 8, spec §21). Não avançar sem autorização expressa do responsável.
+- Código e testes escritos juntos, nunca testes depois.
+- `ruff check`, `mypy` e `pytest` passam antes de qualquer entrega — nunca reportar etapa com teste vermelho.
+- Commits pequenos e descritivos, um por unidade lógica de trabalho.
+- Divergências de especificação: parar, descrever, propor 2–3 saídas com trade-off, esperar decisão. Registrar em `DECISOES.md` (data, decisão, motivo).
+
+## Comandos frequentes
+
+```powershell
+# Testes
+pytest
+
+# Testes com cobertura da camada de domínio
+pytest --cov=src/metaforense/domain --cov-report=term-missing
+
+# Lint
+ruff check .
+
+# Type check (domínio em modo --strict; ver mypy.ini/pyproject para escopo)
+mypy src/metaforense
+
+# Health check das ferramentas forenses (exiftool, qpdf, poppler)
+python scripts/health_check.py
+
+# Build do executável Windows
+python scripts/build_windows.py
+```
+
+## Particularidades do ambiente
+
+- Windows 10/11, 64 bits. Caminhos com espaços, acentos e caminhos longos precisam funcionar.
+- Ferramentas forenses ficam em `tools/` dentro do projeto; ordem de resolução em spec §11.6 (`tools/<ferramenta>/` → `config/tools.json` → `PATH`).
+- O ExifTool para Windows vem como `exiftool(-k).exe` e precisa ser renomeado para `exiftool.exe`, senão abre janela interativa e trava a automação.
+- Subprocessos no Windows devem usar `creationflags=CREATE_NO_WINDOW`.
+- Toda execução pesada ocorre em worker thread; a thread de interface nunca faz I/O.
