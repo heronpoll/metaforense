@@ -82,24 +82,43 @@ Tipografia: `'Segoe UI', system-ui, sans-serif`. Cor nunca é o único canal de 
 ## Comandos frequentes
 
 ```powershell
-# Testes
+# Abrir a aplicação
+python -m metaforense
+
+# Health check das ferramentas (também disponível como flag da aplicação)
+python -m metaforense --health-check
+python scripts/health_check.py
+
+# Testes (a suíte de UI precisa da plataforma offscreen em ambiente sem display)
 pytest
+$env:QT_QPA_PLATFORM="offscreen"; pytest
 
 # Testes com cobertura da camada de domínio
 pytest --cov=src/metaforense/domain --cov-report=term-missing
 
-# Lint
+# Lint e type check
 ruff check .
+mypy --strict src/metaforense/domain
+mypy src/metaforense scripts
 
-# Type check (domínio em modo --strict; ver mypy.ini/pyproject para escopo)
-mypy src/metaforense
+# Corpus sintético de calibração
+python scripts/gerar_corpus.py --limpar
+python scripts/harvest_corpus.py --limpar
 
-# Health check das ferramentas forenses (exiftool, qpdf, poppler)
-python scripts/health_check.py
-
-# Build do executável Windows
+# Build do executável Windows (ainda não implementado)
 python scripts/build_windows.py
 ```
+
+## Estado atual da implementação
+
+| Camada | Estado |
+|---|---|
+| `domain/` | Completa: MND, 54 regras, motor de score (clusters, mitigadores, tetos, faixas, sobreposições). `mypy --strict` limpo |
+| `infra/` | Completa: intake/purga, executores (ExifTool, qpdf, Poppler), extrator interno de revisões, normalizador, assinaturas via pyHanko, renderização via pypdfium2 |
+| `app/` | Orquestrador com sinais Qt e worker thread, config, relatórios PDF e JSON |
+| `ui/` | T1, T2, T3 e T7 funcionais. T4 é um diálogo simplificado; T5 (linha do tempo) e T6 (detalhes técnicos) ainda não existem como telas |
+| Calibração | Pendente — pesos e limiares são os da spec, sem ajuste contra corpus real (spec 20.3.3) |
+| Empacotamento | Pendente — `scripts/build_windows.py` não implementado |
 
 ## Particularidades do ambiente
 

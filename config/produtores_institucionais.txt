@@ -1,0 +1,6 @@
+# Um nome de Producer por linha -- usado pelo mitigador MIT-02 (spec 10.4, 9.7).
+# Quando o Producer do documento consta nesta lista, PROC-003 (cadeia editor -> editor)
+# e convertida de Media para Informativa, sem precisar recompilar a aplicacao.
+#
+# Linhas em branco e comecando com # sao ignoradas. Exemplo:
+# Adobe Acrobat Pro DC (Banco da Amazonia)

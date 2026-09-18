@@ -21,6 +21,22 @@ def _dominio_disponivel(mnd: NormalizedDocumentModel, nome_dominio: str) -> bool
     return bool(getattr(dominio, "available", False))
 
 
+def _mensagem_com_paginas(mensagem: str, paginas: tuple[int, ...]) -> str:
+    """Substitui o marcador {pagina} pela(s) pagina(s) concretas do achado.
+
+    Sem paginas identificadas, remove o marcador em vez de deixar "{pagina}"
+    visivel ao analista (spec 4.10: nada de jargao ou marcador na T3/T4).
+    """
+    if "{pagina}" not in mensagem:
+        return mensagem
+    if not paginas:
+        return mensagem.replace("Página {pagina} ", "A página ").replace("{pagina}", "afetada")
+    if len(paginas) == 1:
+        return mensagem.replace("{pagina}", str(paginas[0]))
+    lista = ", ".join(str(p) for p in paginas[:-1]) + f" e {paginas[-1]}"
+    return mensagem.replace("Página {pagina}", f"Páginas {lista}").replace("{pagina}", lista)
+
+
 def _finding_sem_disparo(
     rule: RuleSpec, status: StatusRegra
 ) -> Finding:
@@ -78,7 +94,7 @@ def avaliar_regra(rule: RuleSpec, mnd: NormalizedDocumentModel) -> tuple[Finding
         penalty_applied=penalidade,
         cluster=rule.cluster,
         pages=spec_evidencia.pages,
-        message_user=rule.message_user,
+        message_user=_mensagem_com_paginas(rule.message_user, spec_evidencia.pages),
         message_detail=rule.message_technical,
         false_positives=rule.false_positives,
         evidence_ref=evidence_ref,
