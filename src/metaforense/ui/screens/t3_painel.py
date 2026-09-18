@@ -29,6 +29,7 @@ from metaforense.app.orchestrator import ResultadoAnalise
 from metaforense.domain.model.finding import Finding, Severidade, StatusRegra
 from metaforense.domain.model.score import TEXTO_FAIXA, FaixaClassificacao
 from metaforense.ui.theme import colors
+from metaforense.ui.widgets.rotulos import rotulo_dado
 
 _COR_SEVERIDADE = {
     Severidade.CRITICA: (colors.SEVERIDADE_CRITICA_ALTA, colors.SEVERIDADE_CRITICA_ALTA_FUNDO),
@@ -58,15 +59,16 @@ class _DialogoAchado(QDialog):
         layout = QVBoxLayout(self)
 
         cor_texto, cor_fundo = _COR_SEVERIDADE[achado.severity]
-        etiqueta = QLabel(f"Classe de evidência {achado.evidence_class.value}  ·  {achado.rule_id}")
+        etiqueta = rotulo_dado(
+            f"Classe de evidência {achado.evidence_class.value}  ·  {achado.rule_id}"
+        )
         etiqueta.setStyleSheet(
             f"background-color: {cor_fundo}; color: {cor_texto}; padding: 6px 10px; "
             "border-radius: 4px;"
         )
         layout.addWidget(etiqueta)
 
-        titulo = QLabel(achado.message_user)
-        titulo.setWordWrap(True)
+        titulo = rotulo_dado(achado.message_user, quebrar_linha=True)
         titulo.setStyleSheet("font-size: 17px; font-weight: 600; margin-top: 8px;")
         layout.addWidget(titulo)
 
@@ -89,12 +91,12 @@ class _DialogoAchado(QDialog):
 
         # Spec 4.10: codigo de regra e condicao tecnica so como referencia
         # secundaria, aqui na T4 -- nunca na T3.
-        rodape = QLabel(
+        rodape = rotulo_dado(
             f"Referência técnica: {achado.rule_id} · {achado.message_detail}\n"
             f"Impacto no score: {achado.penalty_applied}"
-            + (f" · {achado.nota_score}" if achado.nota_score else "")
+            + (f" · {achado.nota_score}" if achado.nota_score else ""),
+            quebrar_linha=True,
         )
-        rodape.setWordWrap(True)
         rodape.setStyleSheet(f"color: {colors.TEXTO_TERCIARIO}; font-size: 11px;")
         layout.addWidget(rodape)
 
@@ -123,16 +125,14 @@ class _CartaoAchado(QFrame):
         )
         layout.addWidget(etiqueta)
 
-        titulo = QLabel(achado.message_user)
-        titulo.setWordWrap(True)
+        titulo = rotulo_dado(achado.message_user, quebrar_linha=True)
         titulo.setStyleSheet("font-weight: 600;")
         layout.addWidget(titulo)
 
         # Spec 4.10: nenhum codigo de regra nem expressao tecnica aparece na T3.
         # A segunda linha do cartao traz a contencao de falso positivo, em
         # linguagem corrente -- que e o que o analista precisa para decidir.
-        detalhe = QLabel(achado.false_positives)
-        detalhe.setWordWrap(True)
+        detalhe = rotulo_dado(achado.false_positives, quebrar_linha=True)
         detalhe.setStyleSheet(f"color: {colors.TEXTO_SECUNDARIO}; font-size: 12px;")
         layout.addWidget(detalhe)
 
@@ -181,9 +181,9 @@ class TelaPainel(QWidget):
         classificacao.setStyleSheet("font-size: 18px; font-weight: 700; color: white;")
         col_esq.addWidget(classificacao)
         identidade = analise.document
-        info = QLabel(
+        info = rotulo_dado(
             f"{identidade.file_name}  ·  {identidade.size_bytes:,} bytes  ·  "
-            f"SHA-256 {identidade.sha256[:16]}…  ·  {identidade.analyzed_at:%d/%m/%Y %H:%M}"
+            f"SHA-256 {identidade.sha256}  ·  {identidade.analyzed_at:%d/%m/%Y %H:%M}"
         )
         info.setStyleSheet("color: white;")
         col_esq.addWidget(info)
@@ -293,8 +293,9 @@ class TelaPainel(QWidget):
             ),
         ]
         for rotulo, valor in campos:
-            linha = QLabel(f"{rotulo}: {valor if valor not in (None, '') else '—'}")
-            linha.setWordWrap(True)
+            linha = rotulo_dado(
+                f"{rotulo}: {valor if valor not in (None, '') else '—'}", quebrar_linha=True
+            )
             linha.setStyleSheet(f"color: {colors.TEXTO_SECUNDARIO}; padding: 3px 0;")
             layout.addWidget(linha)
 

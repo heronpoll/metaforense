@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWi
 
 from metaforense.domain.model.identity import DocumentIdentity
 from metaforense.ui.theme import colors
+from metaforense.ui.widgets.rotulos import rotulo_dado
 
 NOMES_ETAPA = {
     "ingestao": "Ingestão e verificação de integridade",
@@ -38,7 +39,7 @@ class TelaProcessamento(QWidget):
         self._titulo.setStyleSheet("font-size: 20px; font-weight: 600;")
         layout.addWidget(self._titulo)
 
-        self._sha = QLabel()
+        self._sha = rotulo_dado()
         self._sha.setStyleSheet(f"color: {colors.TEXTO_SECUNDARIO};")
         layout.addWidget(self._sha)
 
@@ -69,7 +70,7 @@ class TelaProcessamento(QWidget):
     def ao_iniciar(self, identidade: DocumentIdentity) -> None:
         self._sha.setText(
             f"{identidade.file_name}  ·  {identidade.size_bytes:,} bytes  ·  "
-            f"SHA-256 {identidade.sha256[:16]}…"
+            f"SHA-256 {identidade.sha256}"
         )
 
     def ao_mudar_etapa(self, etapa: str, status: str) -> None:
