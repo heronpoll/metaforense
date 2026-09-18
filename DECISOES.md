@@ -53,3 +53,31 @@ Registro de pontos em que a especificação (`DOCUMENT_FORENSICS_SPEC.md`) foi a
 **Ponto em aberto para o MVP 2/3 (normalizador):** como `pdffonts` não devolve página de uso por fonte, o campo `fonts.items[].pages` do MND (spec §7.3.4) — do qual dependem as regras FONT-001 (fonte em página única) e FONT-003's contexto de página — vai precisar de outra fonte de dado. Caminho mais provável: cruzar, via pikepdf, o dicionário `/Resources/Font` de cada página com o Object ID que o `pdffonts` reporta. Fica registrado aqui para não ser esquecido quando o normalizador for escrito.
 
 ---
+
+## DEC-04 — Escopo do processo mudou: solução completa de uma vez, sem gating por MVP
+
+**Data:** 18/09/2026
+
+**Contexto:** os MVPs 0–8 da spec (§21) previam construção incremental com corpus de calibração completo, aprovação explícita entre etapas e testes por regra contra gabaritos. O responsável decidiu, por limitação técnica na produção do corpus completo (faltam os documentos assinados ICP-Brasil/Gov.br e o PDF de sistema interno), pular o processo faseado e construir a solução inteira de uma vez, para ser homologada com testes reais e só então empacotada em executável.
+
+**Decisão:** construir todas as camadas (domínio completo com as 54 regras e motor de score, infraestrutura — executores/parsers/normalizador/revisões/renderização —, orquestrador e interface) numa única passagem, sem esperar corpus de calibração completo. A calibração fina dos pesos/limiares (spec 20.3.3) fica para depois da homologação, quando houver mais documentos reais para comparar. Testes automatizados cobrem a mecânica dos motores (regras, score) e casos representativos, não as 54 regras exaustivamente uma a uma como prescrito no MVP 5.
+
+**Por quê:** decisão expressa do responsável pelo projeto.
+
+**Impacto:** o `Structure.pages` (necessário para STRU-013) e o `Images` com campos pré-computados (`size_outliers`, `pages_com_contagem_anomala` etc.) são extensões ao MND descrito na spec — necessárias porque as condições de algumas regras (9.2, 9.4) referenciam dados que a spec não modela explicitamente na estrutura JSON de exemplo (§7.3.2, §7.3.5). Documentado nos próprios arquivos do MND.
+
+---
+
+## DEC-05 — META-008 restrita a uma direção da fórmula original (evita falso positivo massivo)
+
+**Data:** 18/09/2026
+
+**Contexto:** a spec define META-008 como `docinfo_empty != (not xmp_present)` — um XOR entre "DocInfo vazio" e "XMP ausente". Testando essa fórmula literal contra um MND de documento comum (DocInfo presente com Creator/Producer, sem XMP — o caso mais frequente de PDF gerado por Word, sistemas internos, etc.), a condição dispara, porque `docinfo_empty=False` e `not xmp_present=True` são diferentes. Isso classificaria como "limpeza seletiva de metadados" praticamente todo PDF que nunca teve XMP, o que não é o que a regra pretende (mensagem: "Parte dos metadados foi removida, parte permaneceu"; falso positivo esperado: "ferramentas de anonimização removem apenas um dos conjuntos" — pressupõe que os dois conjuntos existiram e um foi removido, não que um nunca existiu).
+
+**Decisão:** a condição implementada é `docinfo_empty and xmp_present` — dispara apenas quando o DocInfo foi esvaziado **mas o XMP permanece presente**. É o sinal mais específico de remoção seletiva: se uma ferramenta se deu ao trabalho de escrever XMP, normalmente também escreve DocInfo coerente; um DocInfo vazio ao lado de um XMP presente indica limpeza deliberada, não ausência original. O sentido inverso (XMP ausente, DocInfo presente) não dispara mais — é a configuração mais comum entre PDFs legítimos e não é evidência de limpeza seletiva por si só.
+
+**Por quê:** correção de defeito de lógica encontrado por teste automatizado (`test_documento_limpo_nao_dispara_regras_de_alteracao`) antes da homologação; não houve escolha alternativa razoável a pesar — a fórmula literal contradiz a própria descrição e o falso-positivo documentados pela regra.
+
+**Reversível:** se a calibração com documentos reais (pós-homologação) mostrar que a direção inversa também é útil como sinal de baixa severidade, pode ser reintroduzida como uma regra separada ou com penalidade menor.
+
+---
