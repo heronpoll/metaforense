@@ -81,6 +81,18 @@ Tipografia: `'Segoe UI', system-ui, sans-serif`. Cor nunca é o único canal de 
 
 ## Comandos frequentes
 
+> **Atenção:** todos os comandos abaixo precisam do Python do `.venv`. Rodar
+> `python -m metaforense` com o Python do sistema resulta em
+> `No module named metaforense`, porque o pacote está instalado em modo
+> editável apenas dentro do ambiente virtual.
+>
+> - PowerShell: `.\.venv\Scripts\Activate.ps1`
+> - cmd.exe: `.venv\Scripts\activate.bat`
+> - Sem ativar: chame `.venv\Scripts\python.exe` diretamente.
+>
+> Atalhos prontos na raiz: `MetaForense.bat` (abre a aplicação) e
+> `health_check.bat` (verifica as ferramentas).
+
 ```powershell
 # Abrir a aplicação
 python -m metaforense
