@@ -125,12 +125,40 @@ python scripts/build_windows.py
 
 | Camada | Estado |
 |---|---|
-| `domain/` | Completa: MND, 54 regras, motor de score (clusters, mitigadores, tetos, faixas, sobreposições). `mypy --strict` limpo |
+| `domain/` | Completa: MND, **75 regras**, motor de score em **três eixos**. `mypy --strict` limpo |
 | `infra/` | Completa: intake/purga, executores (ExifTool, qpdf, Poppler), extrator interno de revisões, normalizador, assinaturas via pyHanko, renderização via pypdfium2 |
 | `app/` | Orquestrador com sinais Qt e worker thread, config, relatórios PDF e JSON |
 | `ui/` | T1, T2, T3 e T7 funcionais. T4 é um diálogo simplificado; T5 (linha do tempo) e T6 (detalhes técnicos) ainda não existem como telas |
 | Calibração | Pendente — pesos e limiares são os da spec, sem ajuste contra corpus real (spec 20.3.3) |
+| Corpus | **Fora do repositório** (DEC-12). Fixtures geradas em diretório temporário; documentos reais em `corpus_local/`, ignorada pelo git |
 | Empacotamento | Pendente — `scripts/build_windows.py` não implementado |
+
+## Metodologia de análise — três eixos (DEC-10)
+
+A análise responde a **três perguntas independentes**, e a classificação
+final é a do **pior eixo avaliado** — nunca uma média, nunca um número só.
+
+| Eixo | Pergunta | Categorias de regra |
+|---|---|---|
+| Integridade estrutural | Foi alterado após a criação? | `metadata`, `structure`, `fonts`, `images`, `signatures`, `processing`, `tipografia`, `geometria` |
+| Procedência | A origem é compatível com o que o documento afirma ser? | `producao` |
+| Coerência interna | Os fatos do documento concordam entre si? | `conteudo` |
+
+Motivo: o modelo de eixo único deixou passar uma fatura forjada no Canva com
+"Integridade elevada", porque ela **não foi adulterada — foi fabricada do
+zero**, e o eixo de integridade estava certo ao dizer que não houve alteração
+posterior. Ver DEC-10.
+
+**Regras de honestidade do eixo** (aplicação da invariante 6 nesse nível):
+
+- Eixo sem nenhuma regra avaliável → `NAO_AVALIADO`, nunca 100.
+- Eixo com *parte* das regras em silêncio → marcado `parcial` e **limitado a
+  "com observações"**; jamais exibe a faixa mais alta.
+- Regra que depende do tipo declarado (`requer_tipo_declarado`) sai como
+  `NAO_AVALIADA` quando o analista não informou o tipo.
+- Regra cujo sinal a infraestrutura ainda não mede de forma confiável
+  (`requer_capacidade`) também sai `NAO_AVALIADA` — o indicador é reconhecido
+  sem que se afirme sua ausência. É o caso de GEO-002 hoje.
 
 ## Particularidades do ambiente
 
