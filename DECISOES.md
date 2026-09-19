@@ -108,6 +108,70 @@ Registro de pontos em que a especificação (`DOCUMENT_FORENSICS_SPEC.md`) foi a
 
 ---
 
+## DEC-10 — Metodologia reformulada: três eixos, com procedência e coerência interna
+
+**Data:** 18/09/2026
+
+**Contexto:** homologação com uma conta de telefone visivelmente forjada (recriada no Canva, com valores editados por cima do original). A ferramenta classificou como **"Integridade elevada com observações", score 82**. Analisando o caso:
+
+- O arquivo tem **uma única revisão**, nenhuma atualização incremental, nenhuma assinatura. Nenhuma regra de Classe A podia disparar, porque não existe "estado anterior" dentro do arquivo — o documento não foi adulterado, foi **fabricado do zero**.
+- O `Producer`/`Creator` era **Canva**, e nenhuma ferramenta de design constava de `EDITORES_PDF` (a lista só tinha editores de PDF: Acrobat, Foxit, Nitro, Sejda…). O sinal mais forte do documento não tinha onde ser registrado.
+- O documento continha evidência farta e verificável por máquina que o modelo não olhava: soma do detalhamento (112,19) divergente do total impresso (212,19); texto sobreposto a texto com o original ainda legível embaixo ("Cliente" sob "Identificação para debito"); itens datados de 2019 numa fatura de 2026; valor órfão no fluxo de conteúdo.
+
+**Diagnóstico:** a metodologia respondia a uma pergunta só — *"este arquivo foi alterado depois de criado?"* —, que só tem resposta quando o falsificador edita um PDF existente. Contra a falsificação mais comum (recriar o documento do zero) o modelo é estruturalmente cego. A spec §1.5 registrava isso como limitação aceita; a homologação mostrou que não é aceitável.
+
+**Decisão do responsável pelo projeto:** a análise passa a ter **três eixos independentes**, e a classificação é governada pelo **pior eixo**, não por uma média ou por um número único:
+
+| Eixo | Pergunta |
+|---|---|
+| 1. Integridade estrutural | Foi alterado após a criação? (o que existe hoje) |
+| 2. Procedência da produção | A origem é compatível com o que o documento afirma ser? |
+| 3. Coerência interna | Os fatos que o documento afirma concordam entre si? |
+
+Com isso, torna-se impossível um documento sair como "Integridade elevada" tendo procedência implausível: a tela passa a dizer "Procedência incompatível", reportando o eixo estrutural à parte — porque ele está correto, o arquivo de fato não foi adulterado após criado. São afirmações diferentes e devem ser ditas separadamente.
+
+**Também aprovado:** declaração do tipo de documento na T1 (o analista informa o que o documento *deveria* ser), com "Não declarado" degradando o eixo de procedência de forma graciosa, nunca produzindo aprovação por ausência de dado (invariante 6).
+
+---
+
+## DEC-11 — Catálogo de indicadores forenses da literatura incorporado
+
+**Data:** 18/09/2026
+
+**Contexto:** o responsável forneceu um "Catálogo Consolidado de Indicadores Forenses em PDF" com 11 indicadores reconhecidos na literatura, para subsidiar as regras.
+
+**Mapeamento contra o motor existente e a modelagem nova:**
+
+| Indicador | Situação |
+|---|---|
+| META_001 (ModDate < CreationDate) | já coberto por META-002 |
+| META_002 (Info × XMP) | já coberto por META-003/META-004 |
+| INC_001 (múltiplos trailers) | já coberto por STRU-001 |
+| SIG_001 (violabilidade do ByteRange) | já coberto por SIG-005 |
+| IMG_001 (tabelas de quantização JPEG) | previsto na família de imagem |
+| STR_001 (objetos órfãos) | regra STRU-004 existe; o normalizador não populava `orphan_objects` — lacuna a fechar |
+| **XVAL_001** (produtor declarado × sintaxe interna) | **novo** — âncora do eixo de procedência |
+| **ORIGIN_001** (discrepância de perfil base) | **novo** — fundamenta os perfis por tipo de documento, em JSON configurável |
+| **TEXT_001** (oclusão visual de texto) | **novo** — é exatamente o caso do documento de homologação |
+| **PROCESS_001** (lavagem via impressora virtual) | **novo** — refina PROC-002: impressora virtual isolada é benigna; combinada com perda de `/StructTreeRoot`, é indício forte |
+| **META_003** (supressão de histórico XMP) | **novo** — inverso de META-009 |
+
+**Decisão de ferramenta:** o catálogo cita PyMuPDF em vários indicadores. PyMuPDF permanece **descartado** (AGPL, spec D-13). Todas as capacidades atribuídas a ele no catálogo são obtidas com pdfplumber, pikepdf e fontTools, já presentes no ambiente — sem dependência nova, sem acesso à rede e sem impacto na distribuição.
+
+---
+
+## DEC-12 — Corpus sai do repositório, com reescrita de histórico
+
+**Data:** 18/09/2026
+
+**Contexto:** o corpus versionado incomodava na distribuição, e `corpus/limpos/10_extrato.pdf` é um extrato bancário pessoal do responsável, que ficou registrado no histórico do git.
+
+**Decisão (autorizada pelo responsável):** remover `corpus/` do repositório por completo e **reescrever o histórico do git** para expurgar o documento pessoal. Como ainda não existe remoto configurado, a reescrita é segura e sem efeito colateral para terceiros.
+
+**No lugar:** as fixtures de teste passam a ser geradas programaticamente em diretório temporário durante a execução dos testes (reaproveitando `scripts/corpus_lib`), nunca versionadas. Documentos reais de teste ficam fora do repositório, em pasta coberta pelo `.gitignore`.
+
+---
+
 ## DEC-09 — `metadata.ids` usa o par /ID do trailer (pikepdf), não xmpMM:DocumentID/InstanceID
 
 **Data:** 18/09/2026

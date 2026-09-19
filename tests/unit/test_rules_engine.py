@@ -90,7 +90,7 @@ def _mnd_limpo() -> NormalizedDocumentModel:
 def test_requires_ausente_produz_nao_avaliada_para_todas_as_regras() -> None:
     mnd = _mnd_indisponivel()
     findings, evidencias = avaliar_catalogo(CATALOGO, mnd)
-    assert len(findings) == 54
+    assert len(findings) == len(CATALOGO)
     assert all(f.status == StatusRegra.NAO_AVALIADA for f in findings)
     assert all(f.penalty_applied == 0 for f in findings)
     assert evidencias == ()

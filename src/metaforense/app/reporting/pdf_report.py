@@ -29,8 +29,9 @@ from metaforense.app.reporting.templates import (
     CONCLUSAO_PADRAO,
     LIMITACOES_SCORE,
 )
+from metaforense.domain.model.document_type import NOME_TIPO
 from metaforense.domain.model.finding import StatusRegra
-from metaforense.domain.model.score import TEXTO_FAIXA
+from metaforense.domain.model.score import NOME_EIXO
 
 _VERDE_ESCURO = rl_colors.HexColor("#003C2D")
 _TEXTO_SECUNDARIO = rl_colors.HexColor("#4F5A4D")
@@ -66,8 +67,8 @@ def _secao_capa(elementos: Elementos, estilos: Estilos, pacote: ResultadoAnalise
         ["SHA-256", identidade.sha256],
         ["Data e hora da análise", f"{identidade.analyzed_at:%d/%m/%Y %H:%M:%S}"],
         ["Versão da aplicação", analise.app_version],
-        ["Classificação", TEXTO_FAIXA[analise.score.classificacao]],
-        ["Score", str(analise.score.score) if analise.score.score is not None else "—"],
+        ["Tipo declarado", NOME_TIPO[pacote.tipo_declarado]],
+        ["Classificação", analise.score.titulo],
         ["Cobertura da análise", f"{analise.coverage.percent}%"],
     ]
     tabela_capa = Table(dados_capa, colWidths=[5 * cm, 11 * cm])
@@ -83,6 +84,37 @@ def _secao_capa(elementos: Elementos, estilos: Estilos, pacote: ResultadoAnalise
     )
     elementos.append(tabela_capa)
     elementos.append(Spacer(1, 16))
+
+    # Os três eixos, lado a lado. A classificação da capa é a do pior deles;
+    # esta tabela é o que impede que essa manchete esconda um eixo intacto ou
+    # um eixo que não pôde ser avaliado (DEC-10).
+    elementos.append(Paragraph("Eixos da análise", estilos["secao"]))
+    linhas_eixos: list[list[str]] = [["Eixo", "Score", "Leitura"]]
+    for resultado in analise.score.eixos:
+        if resultado.avaliado and resultado.score is not None:
+            linhas_eixos.append([NOME_EIXO[resultado.eixo], str(resultado.score), resultado.titulo])
+        else:
+            linhas_eixos.append(
+                [
+                    NOME_EIXO[resultado.eixo],
+                    "—",
+                    resultado.motivo_nao_avaliado or "Não avaliado",
+                ]
+            )
+    tabela_eixos = Table(linhas_eixos, colWidths=[5 * cm, 2 * cm, 9 * cm])
+    tabela_eixos.setStyle(
+        TableStyle(
+            [
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("TEXTCOLOR", (0, 0), (-1, 0), _VERDE_ESCURO),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LINEBELOW", (0, 0), (-1, -1), 0.5, _BORDA),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
+    elementos.append(tabela_eixos)
+    elementos.append(Spacer(1, 14))
     elementos.append(Paragraph(f"<i>{AVISO_LIMITACAO}</i>", estilos["legenda"]))
     elementos.append(PageBreak())
 
@@ -236,6 +268,12 @@ def gerar_relatorio_pdf(
 
     elementos.append(Paragraph("1. Resumo", estilos["secao"]))
     texto_resumo = CONCLUSAO_PADRAO[pacote.analysis.score.classificacao]
+    determinante = pacote.analysis.score.eixo_determinante
+    if determinante is not None:
+        texto_resumo = (
+            f"<b>{NOME_EIXO[determinante]}</b> foi o eixo que determinou esta "
+            f"classificação. {texto_resumo}"
+        )
     elementos.append(Paragraph(texto_resumo, estilos["corpo"]))
     elementos.append(Spacer(1, 8))
 

@@ -21,7 +21,7 @@ from metaforense.infra.intake.ingest import ingerir
 from metaforense.infra.intake.purge import purgar
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ARQUIVO_TESTE = REPO_ROOT / "corpus" / "alterados" / "stru_revisao_pagina2_alterada.pdf"
+
 
 
 class _SocketProibidoError(Exception):
@@ -32,9 +32,11 @@ def _socket_proibido(*args: object, **kwargs: object) -> None:
     raise _SocketProibidoError("tentativa de abrir socket durante a analise")
 
 
-def test_no_network_na_ingestao(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_no_network_na_ingestao(
+    monkeypatch: pytest.MonkeyPatch, corpus_sintetico: list[Path]
+) -> None:
     monkeypatch.setattr(socket, "socket", _socket_proibido)
-    resultado = ingerir(OriginalPath(str(ARQUIVO_TESTE)))
+    resultado = ingerir(OriginalPath(str(corpus_sintetico[0])))
     try:
         assert Path(str(resultado.working_path)).is_file()
     finally:

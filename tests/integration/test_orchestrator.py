@@ -16,15 +16,21 @@ from metaforense.app.config import carregar_configuracao
 from metaforense.app.orchestrator import Orchestrator, ResultadoAnalise
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ARQUIVO = REPO_ROOT / "corpus" / "alterados" / "stru_revisao_pagina2_alterada.pdf"
 
 
-def test_pipeline_completo_via_orquestrador(qtbot: QtBot) -> None:
+def _um_documento(corpus: list[Path]) -> Path:
+    return next(c for c in corpus if c.name == "stru_revisao_pagina2_alterada.pdf")
+
+
+def test_pipeline_completo_via_orquestrador(
+    qtbot: QtBot, corpus_sintetico: list[Path]
+) -> None:
     carregar_configuracao()
     orch = Orchestrator()
 
     with qtbot.waitSignal(orch.analysis_finished, timeout=30_000) as blocker:
-        orch.analisar(str(ARQUIVO))
+        arquivo = _um_documento(corpus_sintetico)
+        orch.analisar(str(arquivo))
 
     pacote: ResultadoAnalise = blocker.args[0]
     assert pacote.analysis.score.score is not None

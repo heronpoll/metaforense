@@ -9,6 +9,7 @@ Isso e o que alimenta o eixo de cobertura sem codigo especial por regra
 from __future__ import annotations
 
 from metaforense.domain.model.coverage import PESOS_DOMINIO, CoberturaDominio, Coverage
+from metaforense.domain.model.document_type import TipoDocumento
 from metaforense.domain.model.finding import Evidence, Finding, StatusRegra
 from metaforense.domain.model.mnd import NormalizedDocumentModel
 from metaforense.domain.rules.spec import RuleSpec
@@ -64,6 +65,15 @@ def avaliar_regra(rule: RuleSpec, mnd: NormalizedDocumentModel) -> tuple[Finding
 
     if requisitos_ausentes:
         return _finding_sem_disparo(rule, StatusRegra.NAO_AVALIADA), None
+
+    if rule.requer_tipo_declarado and mnd.tipo_declarado == TipoDocumento.NAO_DECLARADO:
+        return _finding_sem_disparo(rule, StatusRegra.NAO_AVALIADA), None
+
+    if rule.requer_capacidade is not None:
+        dominio_nome, atributo = rule.requer_capacidade
+        dominio = getattr(mnd, dominio_nome, None)
+        if dominio is None or not getattr(dominio, atributo, False):
+            return _finding_sem_disparo(rule, StatusRegra.NAO_AVALIADA), None
 
     if not rule.condition(mnd):
         return _finding_sem_disparo(rule, StatusRegra.NAO_DISPARADA), None

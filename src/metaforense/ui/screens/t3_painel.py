@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 
 from metaforense.app.orchestrator import ResultadoAnalise
 from metaforense.domain.model.finding import Finding, Severidade, StatusRegra
-from metaforense.domain.model.score import TEXTO_FAIXA, FaixaClassificacao
+from metaforense.domain.model.score import NOME_EIXO, FaixaClassificacao
 from metaforense.ui.theme import colors
 from metaforense.ui.widgets.rotulos import rotulo_dado
 
@@ -46,6 +46,7 @@ _COR_FAIXA = {
     FaixaClassificacao.INTEGRIDADE_REDUZIDA: colors.SEVERIDADE_CRITICA_ALTA,
     FaixaClassificacao.INTEGRIDADE_CRITICA: colors.SEVERIDADE_CRITICA_ALTA,
     FaixaClassificacao.INCONCLUSIVA: colors.TEXTO_SECUNDARIO,
+    FaixaClassificacao.NAO_AVALIADO: colors.TEXTO_TERCIARIO,
 }
 
 
@@ -156,6 +157,7 @@ class TelaPainel(QWidget):
         layout_raiz.setSpacing(0)
 
         layout_raiz.addWidget(self._faixa_classificacao())
+        layout_raiz.addWidget(self._painel_de_eixos())
 
         splitter = QSplitter()
         splitter.addWidget(self._coluna_esquerda())
@@ -177,7 +179,7 @@ class TelaPainel(QWidget):
         layout.setContentsMargins(24, 12, 24, 12)
 
         col_esq = QVBoxLayout()
-        classificacao = QLabel(TEXTO_FAIXA[analise.score.classificacao].upper())
+        classificacao = QLabel(analise.score.titulo.upper())
         classificacao.setStyleSheet("font-size: 18px; font-weight: 700; color: white;")
         col_esq.addWidget(classificacao)
         identidade = analise.document
@@ -190,16 +192,67 @@ class TelaPainel(QWidget):
         layout.addLayout(col_esq, stretch=1)
 
         col_dir = QVBoxLayout()
-        score_texto = str(analise.score.score) if analise.score.score is not None else "—"
-        score_lbl = QLabel(f"Score {score_texto}")
-        score_lbl.setStyleSheet("font-size: 16px; font-weight: 700; color: white;")
-        col_dir.addWidget(score_lbl, alignment=Qt.AlignmentFlag.AlignRight)
-        cobertura_lbl = QLabel(f"Cobertura {analise.coverage.percent}%")
-        cobertura_lbl.setStyleSheet("color: white;")
+        cobertura_lbl = QLabel(f"Cobertura da análise {analise.coverage.percent}%")
+        cobertura_lbl.setStyleSheet("color: white; font-weight: 600;")
         col_dir.addWidget(cobertura_lbl, alignment=Qt.AlignmentFlag.AlignRight)
+        col_dir.addStretch()
         layout.addLayout(col_dir)
 
         return faixa
+
+    def _painel_de_eixos(self) -> QWidget:
+        """Os três eixos lado a lado (DEC-10).
+
+        Exibidos separadamente de propósito: um documento pode ter integridade
+        estrutural intacta e procedência inaceitável, e dizer só um número
+        esconderia justamente isso.
+        """
+        quadro = QFrame()
+        quadro.setObjectName("cartao")
+        layout = QHBoxLayout(quadro)
+        layout.setContentsMargins(16, 10, 16, 10)
+        layout.setSpacing(28)
+
+        for resultado in self._pacote.analysis.score.eixos:
+            coluna = QVBoxLayout()
+            coluna.setSpacing(2)
+
+            nome = QLabel(NOME_EIXO[resultado.eixo])
+            nome.setStyleSheet(
+                f"color: {colors.TEXTO_SECUNDARIO}; font-size: 11px; font-weight: 600;"
+            )
+            coluna.addWidget(nome)
+
+            if resultado.avaliado and resultado.score is not None:
+                cor = _COR_FAIXA[resultado.faixa]
+                valor = rotulo_dado(str(resultado.score))
+                valor.setStyleSheet(f"font-size: 22px; font-weight: 700; color: {cor};")
+                coluna.addWidget(valor)
+                titulo = rotulo_dado(resultado.titulo, quebrar_linha=True)
+                titulo.setStyleSheet(f"color: {cor}; font-size: 11px;")
+                coluna.addWidget(titulo)
+            else:
+                valor = QLabel("—")
+                valor.setStyleSheet(
+                    f"font-size: 22px; font-weight: 700; color: {colors.TEXTO_TERCIARIO};"
+                )
+                coluna.addWidget(valor)
+                titulo = QLabel("Não avaliado")
+                titulo.setStyleSheet(f"color: {colors.TEXTO_TERCIARIO}; font-size: 11px;")
+                coluna.addWidget(titulo)
+
+            if resultado.motivo_nao_avaliado:
+                motivo = QLabel(resultado.motivo_nao_avaliado)
+                motivo.setWordWrap(True)
+                motivo.setMaximumWidth(280)
+                motivo.setStyleSheet(f"color: {colors.TEXTO_TERCIARIO}; font-size: 10px;")
+                coluna.addWidget(motivo)
+
+            coluna.addStretch()
+            layout.addLayout(coluna)
+
+        layout.addStretch()
+        return quadro
 
     def _coluna_esquerda(self) -> QWidget:
         widget = QWidget()

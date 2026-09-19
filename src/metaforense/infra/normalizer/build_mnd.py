@@ -15,6 +15,7 @@ from pathlib import Path
 import pikepdf
 
 from metaforense.domain.model.analysis import ToolRun, ToolStatus
+from metaforense.domain.model.document_type import TipoDocumento
 from metaforense.domain.model.identity import WorkingPath
 from metaforense.domain.model.mnd import (
     ConteudoAtivo,
@@ -45,6 +46,10 @@ from metaforense.infra.executors import poppler as exec_poppler
 from metaforense.infra.executors import pyhanko_exec
 from metaforense.infra.executors import qpdf as exec_qpdf
 from metaforense.infra.executors.base import ToolResult
+from metaforense.infra.forensics.content import construir_conteudo
+from metaforense.infra.forensics.occlusion import construir_geometria
+from metaforense.infra.forensics.provenance import construir_producao
+from metaforense.infra.forensics.typography import construir_tipografia
 from metaforense.infra.revisions.enumerate import enumerar_revisoes
 from metaforense.infra.revisions.extract import (
     calcular_divergencias,
@@ -480,8 +485,17 @@ def _construir_processing(metadata: Metadata) -> Processing:
 # ---------------------------------------------------------------------------
 
 
-def construir_mnd(working_path: WorkingPath) -> tuple[NormalizedDocumentModel, tuple[ToolRun, ...]]:
-    """Executa todas as ferramentas sobre a copia de trabalho e monta o MND."""
+def construir_mnd(
+    working_path: WorkingPath,
+    *,
+    tipo_declarado: TipoDocumento = TipoDocumento.NAO_DECLARADO,
+) -> tuple[NormalizedDocumentModel, tuple[ToolRun, ...]]:
+    """Executa todas as ferramentas sobre a copia de trabalho e monta o MND.
+
+    `tipo_declarado` e o que o analista informou que o documento deveria ser
+    (DEC-10). Sem ele, o eixo de Procedencia fica marcado como nao avaliado
+    -- nunca como aprovado.
+    """
     caminho = Path(str(working_path))
     tool_runs: list[ToolRun] = []
 
@@ -602,8 +616,21 @@ def construir_mnd(working_path: WorkingPath) -> tuple[NormalizedDocumentModel, t
     # --- processing (derivado) ---
     processing = _construir_processing(metadata)
 
+    # --- domínios novos (DEC-10/DEC-11): procedência, coerência, geometria, tipografia ---
+    producao = construir_producao(
+        caminho,
+        creator=metadata.producers.creator if metadata.producers else None,
+        producer=metadata.producers.producer if metadata.producers else None,
+        tem_xmp_history=len(metadata.xmp_history) > 0,
+    )
+    conteudo = construir_conteudo(caminho)
+    geometria = construir_geometria(caminho)
+    tipografia = construir_tipografia(caminho)
+
     mnd = NormalizedDocumentModel(
         metadata=metadata, structure=structure, revisions=revisions, fonts=fonts,
         images=images, text=text, signatures=signatures, processing=processing,
+        producao=producao, tipografia=tipografia, geometria=geometria, conteudo=conteudo,
+        tipo_declarado=tipo_declarado,
     )
     return mnd, tuple(tool_runs)

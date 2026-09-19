@@ -41,6 +41,23 @@ class RuleSpec:
     message_technical: str
     false_positives: str
     evidence: Callable[[NormalizedDocumentModel], EvidenceSpec] = sem_evidencia_extra
+    requer_capacidade: tuple[str, str] | None = None
+    """Capacidade de análise (domínio, atributo booleano) que a regra exige.
+
+    Permite que uma regra cujo sinal a infraestrutura ainda não consegue medir
+    de forma confiável saia como `NAO_AVALIADA` em vez de `NAO_DISPARADA` --
+    reconhecendo o indicador sem afirmar que ele está ausente (invariante 6).
+    """
+
+    requer_tipo_declarado: bool = False
+    """A regra só faz sentido sabendo o que o documento deveria ser.
+
+    Sem a declaração do analista, ela retorna `NAO_AVALIADA` -- nunca
+    `NAO_DISPARADA`. A diferença é o que impede que "não perguntei" vire
+    "está tudo certo" (invariante 6), e é o que faz o eixo de Procedência
+    aparecer como *não avaliado* em vez de 100 quando o tipo não foi
+    informado.
+    """
     severidade_dinamica: Callable[[NormalizedDocumentModel], tuple[Severidade, int]] | None = None
     """Quando definido, substitui `severity`/`penalty` no momento em que a regra dispara.
 

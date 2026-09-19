@@ -15,6 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from metaforense.domain.model.document_type import ClasseProdutor, TipoDocumento
+
 # ---------------------------------------------------------------------------
 # 7.3.1 metadata
 # ---------------------------------------------------------------------------
@@ -334,13 +336,195 @@ class Processing:
 
 
 # ---------------------------------------------------------------------------
+# producao -- eixo de Procedencia (DEC-10; XVAL_001, PROCESS_001, ORIGIN_001)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Producao:
+    """Impressao digital de producao do arquivo.
+
+    A classe declarada vem do metadado (`Producer`/`Creator`); a classe
+    inferida vem da estrutura interna do arquivo. Metadado se apaga em dez
+    segundos -- a estrutura, nao. Divergencia entre as duas e o indicador
+    XVAL_001 do catalogo forense.
+    """
+
+    available: bool
+    unavailable_reason: str | None = None
+
+    classe_creator: ClasseProdutor = ClasseProdutor.DESCONHECIDO
+    classe_producer: ClasseProdutor = ClasseProdutor.DESCONHECIDO
+    classe_inferida_pela_estrutura: ClasseProdutor = ClasseProdutor.DESCONHECIDO
+
+    tem_marcacao_estrutural: bool = False
+    """Presenca de /StructTreeRoot -- usado por PROCESS_001."""
+
+    tem_xmp_history: bool = False
+    """Presenca de xmpMM:History -- usado por META_003."""
+
+    usa_transparencia: bool = False
+    usa_blend_modes: bool = False
+    """Grupos de transparencia e blend modes: marca de ferramenta de design;
+    sistema emissor praticamente nunca usa."""
+
+    texto_posicionado_por_glifo: bool = False
+    """Texto posicionado glifo a glifo em vez de fluido -- marca de ferramenta
+    de design. Manifesta-se na extracao como palavras coladas."""
+
+    estilo_xref: str | None = None
+    """"tabela_classica" | "stream" | "hibrido" -- parte da assinatura de sintaxe."""
+
+    padrao_nomes_recursos: tuple[str, ...] = ()
+    """Amostra dos nomes de recurso (/F1, /g0s0, /GS0): assinatura do gerador."""
+
+    operadores_frequentes: tuple[str, ...] = ()
+    """Operadores mais usados no fluxo de conteudo -- vocabulario do gerador."""
+
+
+# ---------------------------------------------------------------------------
+# tipografia -- forense tipografica (FONT_001)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ColisaoSubsetTag:
+    """Mesmo prefixo de subset em programas de fonte divergentes (FONT_001)."""
+
+    subset_tag: str
+    nomes: tuple[str, ...]
+    motivo_divergencia: str
+
+
+@dataclass(frozen=True)
+class Tipografia:
+    available: bool
+    unavailable_reason: str | None = None
+    corpos_utilizados: tuple[float, ...] = ()
+    corpos_nao_canonicos: tuple[float, ...] = ()
+    """Corpos fracionarios fora do conjunto tipico de sistema emissor."""
+    colisoes_subset_tag: tuple[ColisaoSubsetTag, ...] = ()
+    fontes_sem_tounicode: tuple[str, ...] = ()
+
+
+# ---------------------------------------------------------------------------
+# geometria -- oclusao e layout (TEXT_001)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Oclusao:
+    """Conteudo desenhado por cima de texto preexistente (TEXT_001).
+
+    `texto_ocultado` guarda o texto em claro que ficou por baixo. E a unica
+    situacao em que o MND guarda texto legivel, e a spec 7.3.6 a prevê
+    explicitamente: "o texto em claro (...) so e materializado quando e a
+    propria evidencia (ex.: texto sob imagem sobreposta)".
+    """
+
+    pagina: int
+    tipo: str  # "texto_sobre_texto" | "forma_sobre_texto" | "imagem_sobre_texto"
+    texto_ocultado: str
+    texto_sobreposto: str
+    bbox: tuple[float, float, float, float]
+    fracao_coberta: float
+
+
+@dataclass(frozen=True)
+class TextoForaDaCaixa:
+    pagina: int
+    texto: str
+    bbox_texto: tuple[float, float, float, float]
+    bbox_caixa: tuple[float, float, float, float]
+    transbordo_pt: float
+
+
+@dataclass(frozen=True)
+class Geometria:
+    available: bool
+    unavailable_reason: str | None = None
+    oclusoes: tuple[Oclusao, ...] = ()
+    texto_fora_da_caixa: tuple[TextoForaDaCaixa, ...] = ()
+    paginas_com_desalinhamento: tuple[int, ...] = ()
+    rotacao_residual: tuple[int, ...] = ()
+
+    oclusao_por_forma_avaliavel: bool = False
+    """Se a cobertura de texto por forma opaca (TEXT_001) pôde ser medida.
+
+    Exige saber a ordem de desenho: uma forma só cobre o texto se foi
+    desenhada depois dele. A extração de geometria atual não expõe essa
+    ordem, e sem ela um realce de texto comum -- retângulo colorido com as
+    próprias palavras dentro -- é indistinguível de um remendo com valor
+    novo por cima. Enquanto for assim, GEO-002 sai como NAO_AVALIADA: o
+    indicador existe e é reconhecido, mas não é medido.
+    """
+
+
+# ---------------------------------------------------------------------------
+# conteudo -- coerencia interna (DEC-10, eixo 3)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ValorMonetario:
+    valor_centavos: int
+    pagina: int
+    texto_original: str
+    rotulo_proximo: str | None = None
+
+
+@dataclass(frozen=True)
+class DivergenciaAritmetica:
+    """Soma das parcelas nao reconcilia com o total declarado."""
+
+    descricao: str
+    soma_parcelas_centavos: int
+    total_declarado_centavos: int
+    diferenca_centavos: int
+    pagina: int
+
+
+@dataclass(frozen=True)
+class DocumentoIdentificador:
+    """CPF/CNPJ encontrado no documento e resultado do digito verificador."""
+
+    tipo: str  # "cpf" | "cnpj"
+    valor: str
+    digito_confere: bool
+
+
+@dataclass(frozen=True)
+class LinhaDigitavel:
+    valor_bruto: str
+    tipo: str  # "boleto" | "arrecadacao" | "desconhecido"
+    digitos_conferem: bool | None
+    valor_embutido_centavos: int | None
+
+
+@dataclass(frozen=True)
+class Conteudo:
+    available: bool
+    unavailable_reason: str | None = None
+    valores: tuple[ValorMonetario, ...] = ()
+    divergencias_aritmeticas: tuple[DivergenciaAritmetica, ...] = ()
+    anos_referenciados: tuple[int, ...] = ()
+    anos_incoerentes: tuple[int, ...] = ()
+    identificadores: tuple[DocumentoIdentificador, ...] = ()
+    linhas_digitaveis: tuple[LinhaDigitavel, ...] = ()
+    valor_total_declarado_centavos: int | None = None
+
+
+# ---------------------------------------------------------------------------
 # raiz
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class NormalizedDocumentModel:
-    """MND -- spec secao 7.3. Unico insumo do motor de regras."""
+    """MND -- spec secao 7.3, estendido por DEC-10/DEC-11.
+
+    Unico insumo do motor de regras (invariante 5).
+    """
 
     metadata: Metadata
     structure: Structure
@@ -350,6 +534,32 @@ class NormalizedDocumentModel:
     text: Text
     signatures: Signatures
     processing: Processing
+
+    # Domínios de DEC-10/DEC-11. O padrão é "indisponível", não "vazio":
+    # um MND montado sem eles realmente não tem esse dado, e as regras
+    # correspondentes precisam sair como NAO_AVALIADA (invariante 6).
+    producao: Producao = field(
+        default_factory=lambda: Producao(
+            available=False, unavailable_reason="análise de procedência não executada"
+        )
+    )
+    tipografia: Tipografia = field(
+        default_factory=lambda: Tipografia(
+            available=False, unavailable_reason="análise tipográfica não executada"
+        )
+    )
+    geometria: Geometria = field(
+        default_factory=lambda: Geometria(
+            available=False, unavailable_reason="análise geométrica não executada"
+        )
+    )
+    conteudo: Conteudo = field(
+        default_factory=lambda: Conteudo(
+            available=False, unavailable_reason="análise de conteúdo não executada"
+        )
+    )
+    tipo_declarado: TipoDocumento = TipoDocumento.NAO_DECLARADO
+    """O que o analista declarou que o documento deveria ser (DEC-10)."""
 
 
 DOMINIOS_MND = (
@@ -361,4 +571,8 @@ DOMINIOS_MND = (
     "text",
     "signatures",
     "processing",
+    "producao",
+    "tipografia",
+    "geometria",
+    "conteudo",
 )

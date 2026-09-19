@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject, Signal
 
 from metaforense.domain.evidence.manager import EvidenceManager
 from metaforense.domain.model.analysis import AnalysisResult
+from metaforense.domain.model.document_type import TipoDocumento
 from metaforense.domain.model.identity import OriginalPath
 from metaforense.domain.rules.catalog import CATALOGO
 from metaforense.domain.rules.engine import avaliar_catalogo, calcular_cobertura
@@ -36,6 +37,7 @@ class ResultadoAnalise:
     page_renders: dict[int, Path]
     working_dir: Path
     original_path: str
+    tipo_declarado: TipoDocumento = TipoDocumento.NAO_DECLARADO
 
 
 class Orchestrator(QObject):
@@ -60,8 +62,16 @@ class Orchestrator(QObject):
     def cancelar(self) -> None:
         self._cancelado = True
 
-    def analisar(self, caminho_original: str) -> None:
-        """Executa o pipeline completo. Chamar de dentro de uma worker thread."""
+    def analisar(
+        self,
+        caminho_original: str,
+        tipo_declarado: TipoDocumento = TipoDocumento.NAO_DECLARADO,
+    ) -> None:
+        """Executa o pipeline completo. Chamar de dentro de uma worker thread.
+
+        `tipo_declarado` e o que o analista informou na T1; habilita o eixo
+        de Procedencia (DEC-10).
+        """
         self._cancelado = False
         try:
             resultado_ingestao = ingerir(OriginalPath(caminho_original))
@@ -78,7 +88,9 @@ class Orchestrator(QObject):
             return
 
         try:
-            mnd, tool_runs = construir_mnd(resultado_ingestao.working_path)
+            mnd, tool_runs = construir_mnd(
+                resultado_ingestao.working_path, tipo_declarado=tipo_declarado
+            )
         except Exception as exc:  # noqa: BLE001 -- nunca derruba a aplicacao (spec 15.2)
             self.step_changed.emit("ferramentas", "falhou")
             self.analysis_failed.emit(f"Erro inesperado ao processar o documento: {exc}")
@@ -128,6 +140,7 @@ class Orchestrator(QObject):
             page_renders=page_renders,
             working_dir=resultado_ingestao.working_dir,
             original_path=caminho_original,
+            tipo_declarado=tipo_declarado,
         )
         self.analysis_finished.emit(pacote)
 

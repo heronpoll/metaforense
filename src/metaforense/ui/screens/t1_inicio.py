@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -15,8 +16,22 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from metaforense.domain.model.document_type import NOME_TIPO, TipoDocumento
 from metaforense.infra.toolchain.health import check_all
 from metaforense.ui.theme import colors
+
+_ORDEM_TIPOS = (
+    TipoDocumento.NAO_DECLARADO,
+    TipoDocumento.FATURA_CONSUMO,
+    TipoDocumento.EXTRATO_BANCARIO,
+    TipoDocumento.CONTRACHEQUE,
+    TipoDocumento.COMPROVANTE_PAGAMENTO,
+    TipoDocumento.NOTA_FISCAL,
+    TipoDocumento.CONTRATO,
+    TipoDocumento.CERTIDAO_DECLARACAO,
+    TipoDocumento.DOCUMENTO_IDENTIFICACAO,
+    TipoDocumento.OUTRO,
+)
 
 EXTENSOES_ACEITAS = (".pdf",)
 
@@ -58,9 +73,9 @@ class AreaDeSolturaArquivo(QFrame):
 
 
 class TelaInicio(QWidget):
-    """T1 -- selecao do documento a analisar."""
+    """T1 -- selecao do documento a analisar e do tipo declarado."""
 
-    arquivo_selecionado = Signal(str)
+    arquivo_selecionado = Signal(str, object)  # caminho, TipoDocumento
 
     def __init__(self) -> None:
         super().__init__()
@@ -76,6 +91,8 @@ class TelaInicio(QWidget):
         self._drop.arquivo_solto.connect(self._selecionar)
         layout.addWidget(self._drop)
 
+        layout.addLayout(self._seletor_de_tipo())
+
         botao = QPushButton("Selecionar arquivo")
         botao.setObjectName("primario")
         botao.setFixedWidth(220)
@@ -84,12 +101,12 @@ class TelaInicio(QWidget):
 
         cartoes = QHBoxLayout()
         for texto in ("Análise 100% local", "Original preservado", "Nada é armazenado"):
-            rotulo = QLabel(texto)
-            rotulo.setStyleSheet(
+            selo = QLabel(texto)
+            selo.setStyleSheet(
                 f"background-color: {colors.SEVERIDADE_BAIXA_OK_FUNDO}; "
                 f"color: {colors.SEVERIDADE_BAIXA_OK}; padding: 8px 14px; border-radius: 6px;"
             )
-            cartoes.addWidget(rotulo)
+            cartoes.addWidget(selo)
         cartoes.addStretch()
         layout.addLayout(cartoes)
 
@@ -99,6 +116,35 @@ class TelaInicio(QWidget):
         self._rodape.setStyleSheet(f"color: {colors.TEXTO_TERCIARIO};")
         layout.addWidget(self._rodape)
         self._atualizar_rodape()
+
+    def _seletor_de_tipo(self) -> QHBoxLayout:
+        """Declaração do tipo -- habilita o eixo de Procedência (DEC-10).
+
+        Sem ela a análise continua funcionando; o eixo apenas fica incompleto
+        e se declara como tal, em vez de aprovar por ausência de dado.
+        """
+        linha = QHBoxLayout()
+        rotulo = QLabel("Este documento deveria ser:")
+        rotulo.setStyleSheet(f"color: {colors.TEXTO_SECUNDARIO};")
+        linha.addWidget(rotulo)
+
+        self._combo_tipo = QComboBox()
+        self._combo_tipo.setMinimumWidth(300)
+        self._combo_tipo.setMinimumHeight(38)
+        for tipo in _ORDEM_TIPOS:
+            self._combo_tipo.addItem(NOME_TIPO[tipo], tipo)
+        linha.addWidget(self._combo_tipo)
+
+        ajuda = QLabel("Informar o tipo permite verificar se a origem do arquivo é compatível.")
+        ajuda.setStyleSheet(f"color: {colors.TEXTO_TERCIARIO}; font-size: 11px;")
+        linha.addWidget(ajuda)
+        linha.addStretch()
+        return linha
+
+    @property
+    def tipo_declarado(self) -> TipoDocumento:
+        dados = self._combo_tipo.currentData()
+        return dados if isinstance(dados, TipoDocumento) else TipoDocumento.NAO_DECLARADO
 
     def _atualizar_rodape(self) -> None:
         try:
@@ -117,4 +163,4 @@ class TelaInicio(QWidget):
             self._selecionar(caminho)
 
     def _selecionar(self, caminho: str) -> None:
-        self.arquivo_selecionado.emit(caminho)
+        self.arquivo_selecionado.emit(caminho, self.tipo_declarado)

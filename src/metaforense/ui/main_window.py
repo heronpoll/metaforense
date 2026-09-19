@@ -13,6 +13,7 @@ from metaforense.app.config import carregar_configuracao
 from metaforense.app.orchestrator import Orchestrator, ResultadoAnalise
 from metaforense.app.reporting.json_report import gerar_relatorio_json
 from metaforense.app.reporting.pdf_report import gerar_relatorio_pdf
+from metaforense.domain.model.document_type import TipoDocumento
 from metaforense.infra.intake.purge import varrer_orfaos
 from metaforense.ui.screens.t1_inicio import TelaInicio
 from metaforense.ui.screens.t2_processamento import TelaProcessamento
@@ -88,7 +89,9 @@ class JanelaPrincipal(QMainWindow):
         self._pilha.setCurrentWidget(self._tela_inicio)
 
     # ------------------------------------------------------------------
-    def _iniciar_analise(self, caminho: str) -> None:
+    def _iniciar_analise(
+        self, caminho: str, tipo: TipoDocumento = TipoDocumento.NAO_DECLARADO
+    ) -> None:
         self._tela_processamento.reiniciar(caminho)
         self._pilha.setCurrentWidget(self._tela_processamento)
 
@@ -102,7 +105,7 @@ class JanelaPrincipal(QMainWindow):
         self._orchestrator.analysis_failed.connect(self._ao_falhar)
 
         orquestrador = self._orchestrator
-        self._thread.started.connect(lambda: orquestrador.analisar(caminho))
+        self._thread.started.connect(lambda: orquestrador.analisar(caminho, tipo))
         self._thread.start()
 
     def _cancelar_analise(self) -> None:

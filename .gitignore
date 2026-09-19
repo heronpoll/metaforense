@@ -27,3 +27,5 @@ corpus/harvest/
 # mas por seguranca:
 tmp/
 diagnostico/
+corpus/
+corpus_local/
