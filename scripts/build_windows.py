@@ -262,6 +262,60 @@ def teste_de_fumaca() -> None:
 
 # --------------------------------------------------------------- spec 19.4
 
+LEIA_ME = """\
+MetaForense {versao}
+Analise forense de metadados e integridade de documentos PDF
+Banco da Amazonia S.A. — uso interno
+
+Como usar
+---------
+1. ANTES de extrair: botao direito no arquivo ZIP -> Propriedades -> marque
+   "Desbloquear" (canto inferior direito) -> OK.
+   Pulando este passo, o Windows bloqueia os arquivos extraidos e a aplicacao
+   nao abre.
+2. Extraia a pasta MetaForense inteira para onde preferir. Ela e
+   autocontida: nao ha instalacao, nao ha entrada no registro.
+3. Execute MetaForense.exe.
+
+Na primeira execucao o SmartScreen pode exibir um aviso de editor
+desconhecido. E esperado: esta versao nao tem certificado de assinatura de
+codigo. Clique em "Mais informacoes" -> "Executar assim mesmo".
+
+O que a aplicacao faz -- e o que nao faz
+----------------------------------------
+- Nao acessa a rede. Em nenhuma circunstancia, em nenhum caminho de execucao.
+- Nao altera o documento analisado. Ele e aberto somente leitura e copiado;
+  todas as ferramentas rodam sobre a copia.
+- Nao guarda nada. Nao ha historico, banco de dados, cache nem lista de
+  recentes. Apos a emissao do relatorio, tudo e apagado.
+- Nao valida assinaturas digitais. Verifica a integridade do arquivo
+  assinado, sem consultar cadeia de certificacao, CRL ou OCSP.
+- Nao conclui se um documento e legitimo. A aplicacao levanta indicios
+  tecnicos e os apresenta com sua confiabilidade; a conclusao e do analista.
+
+Verificando a instalacao
+------------------------
+Pelo Prompt de Comando, dentro da pasta extraida:
+
+    MetaForense.exe --health-check
+
+Retorno 0 significa que as ferramentas e os motores internos responderam.
+
+Licencas
+--------
+THIRD_PARTY_LICENSES.txt, nesta mesma pasta, lista todos os componentes de
+terceiros distribuidos junto, suas versoes e suas licencas. As bibliotecas do
+Qt ficam como arquivos separados justamente para que possam ser substituidas,
+como a LGPL v3 requer.
+"""
+
+
+def escrever_leia_me() -> Path:
+    destino = APP / "LEIA-ME.txt"
+    destino.write_text(LEIA_ME.format(versao=_versao_da_aplicacao()), encoding="utf-8")
+    print(f"    {destino.relative_to(RAIZ)}")
+    return destino
+
 
 def compactar() -> Path:
     versao = _versao_da_aplicacao()
@@ -320,8 +374,10 @@ def main(argv: list[str] | None = None) -> int:
         assinar()
         _passo(7, "Teste de fumaca (--health-check)")
         teste_de_fumaca()
+        _passo(8, "Escrevendo LEIA-ME.txt da distribuicao")
+        escrever_leia_me()
         if not args.sem_zip:
-            _passo(8, "Compactando para distribuicao")
+            _passo(9, "Compactando para distribuicao")
             compactar()
     except ErroDeBuild as exc:
         print(f"\nBUILD INTERROMPIDO\n{exc}", file=sys.stderr)
