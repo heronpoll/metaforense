@@ -11,6 +11,7 @@ import sys
 
 
 def _health_check() -> int:
+    from metaforense.infra.diagnostics.selftest import autoteste_motores
     from metaforense.infra.toolchain.health import check_all
 
     resultados = check_all()
@@ -19,7 +20,19 @@ def _health_check() -> int:
         print(f"[{estado}] {r.name}: {r.version or r.error}")
     disponiveis = sum(1 for r in resultados if r.available)
     print(f"Ferramentas de analise: {disponiveis} de {len(resultados)} disponiveis")
-    return 0 if disponiveis == len(resultados) else 1
+
+    # A verificacao acima le a versao declarada das bibliotecas; esta exercita
+    # cada motor de ponta a ponta. No executavel empacotado, a diferenca entre
+    # as duas e o que separa "a biblioteca foi junto" de "ela funciona".
+    motores = autoteste_motores()
+    for m in motores:
+        estado = "OK" if m.ok else "FALHOU"
+        print(f"[{estado}] {m.name}: {m.detail} ({m.duration_ms} ms)")
+    motores_ok = sum(1 for m in motores if m.ok)
+    print(f"Motores internos: {motores_ok} de {len(motores)} operacionais")
+
+    tudo_ok = disponiveis == len(resultados) and motores_ok == len(motores)
+    return 0 if tudo_ok else 1
 
 
 def main() -> int:

@@ -183,3 +183,31 @@ Com isso, torna-se impossível um documento sair como "Integridade elevada" tend
 **Por quê:** bug encontrado inspecionando a saída do normalizador contra um documento real antes da homologação.
 
 ---
+
+## DEC-13 — Teste de fumaça do build exercita os motores, não só as versões
+
+**Data:** 19/09/2026
+
+**Contexto:** a spec §19.1 define o passo 7 como "executa o binário com `--health-check` e confere retorno 0". Na primeira execução do build, esse passo falhou porque o PyInstaller não copia `.dist-info` por conta própria e `importlib.metadata.version()` não encontrava `pikepdf`, `pyHanko` e `pypdfium2`. Corrigido com `--copy-metadata`. Mas a investigação expôs um problema maior: o health check original lia apenas a **versão declarada** das bibliotecas. Uma biblioteca pode ir para o pacote sem os arquivos de dado de que depende — falha clássica do PyInstaller — e passar nessa verificação. O defeito só apareceria quando o analista pedisse o relatório.
+
+**Decisão:** `infra/diagnostics/selftest.py` executa os quatro motores in-process de ponta a ponta (pikepdf abre um PDF, ReportLab emite um PDF com Helvetica e acentuação, pypdfium2 rasteriza uma página, pyHanko lê o documento) sobre um PDF mínimo fabricado em memória. `--health-check` passa a retornar 0 apenas se as 6 ferramentas **e** os 4 motores responderem.
+
+**Por quê:** o passo 7 da spec existe para provar que a distribuição funciona. Verificar número de versão não prova isso. O escopo do passo não mudou — mudou o que ele consegue detectar.
+
+**Custo:** nenhum documento do usuário é tocado e nada vai para disco; o PDF de teste nasce e morre em `io.BytesIO`. O caminho de análise homologado não foi alterado — a mudança está só no diagnóstico.
+
+---
+
+## DEC-14 — A pilha HTTP do pyHanko vai para o pacote; invariantes seguem íntegras
+
+**Data:** 19/09/2026
+
+**Contexto:** ao gerar o `THIRD_PARTY_LICENSES.txt`, o fecho de dependências de runtime revelou `aiohttp`, `certifi`, `yarl`, `multidict`, `propcache`, `frozenlist`, `aiosignal` e `aiohappyeyeballs` — um cliente HTTP completo, puxado pelo pyHanko para validação de CRL/OCSP, que as invariantes 1 e 9 proíbem usar.
+
+**Verificação feita:** `pyhanko.pdf_utils.reader` sozinho **não** importa `aiohttp`. Quem importa é `sig.evaluate_signature_coverage()`, que devolve um `SignatureCoverageLevel` definido em `pyhanko.sign.validation.status`. Bloquear o import quebra a aplicação; remover só o import de topo não adianta, porque a chamada de método carrega o módulo de qualquer forma.
+
+**Decisão:** manter como está por ora. As invariantes não são violadas — nenhum caminho de execução do MetaForense abre socket, e `test_no_network` continua verde. O que existe é máquina de rede presente no pacote e nunca acionada.
+
+**Saída disponível, se o responsável quiser endurecer isso:** `covers_whole_file` é, na prática, "o ByteRange termina no fim do arquivo" — cerca de 5 linhas que já temos os insumos para calcular (`byte_range[2] + byte_range[3]` contra o tamanho do arquivo, com a tolerância de 4 bytes já usada em `_TOLERANCIA_BYTE_RANGE`). Substituir a chamada ao pyHanko por esse cálculo removeria 8 pacotes do pacote distribuído e tornaria a invariante 9 **estrutural**, não apenas comportamental. Não foi feito porque altera o comportamento de uma análise já homologada, e isso é decisão do responsável, não do implementador.
+
+---

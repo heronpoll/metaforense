@@ -19,6 +19,7 @@ import io
 import sys
 from pathlib import Path
 
+from metaforense.app.config import carregar_configuracao
 from metaforense.app.orchestrator import Orchestrator, ResultadoAnalise
 from metaforense.app.reporting.json_report import gerar_relatorio_json
 from metaforense.app.reporting.pdf_report import gerar_relatorio_pdf
@@ -107,6 +108,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     tipo = TipoDocumento(args.tipo)
+    # A interface faz isso na abertura; sem a mesma chamada aqui, as regras de
+    # procedencia rodariam com a lista de produtores institucionais vazia e o
+    # console daria um resultado diferente do da aplicacao.
+    carregar_configuracao()
     orquestrador = Orchestrator()
     pacotes: list[ResultadoAnalise] = []
     erros: list[str] = []

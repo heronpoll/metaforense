@@ -121,8 +121,13 @@ python scripts/analisar.py doc.pdf --pdf relatorio.pdf --json relatorio.json
 python scripts/gerar_corpus.py --limpar
 python scripts/harvest_corpus.py --limpar
 
-# Build do executável Windows (ainda não implementado)
+# Build do executável Windows (gera dist/MetaForense/ e o ZIP de distribuição)
 python scripts/build_windows.py
+python scripts/build_windows.py --sem-zip
+
+# Artefatos de build regerados quando necessário
+python scripts/gerar_icone.py      # assets/metaforense.ico (versionado)
+python scripts/gerar_licencas.py   # THIRD_PARTY_LICENSES.txt (não versionado)
 ```
 
 ## Estado atual da implementação
@@ -135,7 +140,7 @@ python scripts/build_windows.py
 | `ui/` | T1, T2, T3 e T7 funcionais. T4 é um diálogo simplificado; T5 (linha do tempo) e T6 (detalhes técnicos) ainda não existem como telas |
 | Calibração | Pendente — pesos e limiares são os da spec, sem ajuste contra corpus real (spec 20.3.3) |
 | Corpus | **Fora do repositório** (DEC-12). Fixtures geradas em diretório temporário; documentos reais em `corpus_local/`, ignorada pelo git |
-| Empacotamento | Pendente — `scripts/build_windows.py` não implementado |
+| Empacotamento | **Completo** — `scripts/build_windows.py` (PyInstaller `--onedir`), teste de fumaça sobre o binário e ZIP de distribuição |
 
 ## Metodologia de análise — três eixos (DEC-10)
 
@@ -163,6 +168,30 @@ posterior. Ver DEC-10.
 - Regra cujo sinal a infraestrutura ainda não mede de forma confiável
   (`requer_capacidade`) também sai `NAO_AVALIADA` — o indicador é reconhecido
   sem que se afirme sua ausência. É o caso de GEO-002 hoje.
+
+## Build e distribuição
+
+`python scripts/build_windows.py` executa os 7 passos da spec §19.1 e, ao
+final, compacta `dist/MetaForense/` (spec §19.4). `--onedir` é obrigatório e
+não há opção para mudar — é o que mantém os DLLs do Qt substituíveis (LGPL v3)
+e permite que as ferramentas de `tools/` sejam executadas a partir do disco.
+
+Dois pontos que já quebraram o build e estão travados por verificação:
+
+- **Metadados de pacote.** O health check lê a versão de `pikepdf`, `pyHanko`
+  e `pypdfium2` por `importlib.metadata`. O PyInstaller não copia `.dist-info`
+  por conta própria; sem `--copy-metadata`, as três aparecem como "não
+  instalada" no executável. Está em `METADADOS_NECESSARIOS`.
+- **Bibliotecas sem seus arquivos de dado.** Ler a versão declarada não prova
+  que a biblioteca funciona empacotada. `infra/diagnostics/selftest.py`
+  executa os quatro motores in-process de ponta a ponta (pikepdf, ReportLab,
+  pypdfium2, pyHanko) sobre um PDF mínimo criado em memória, e `--health-check`
+  só retorna 0 se todos passarem. É o que faz o teste de fumaça do passo 7
+  significar alguma coisa.
+
+Sem certificado de assinatura (`METAFORENSE_SIGN_CERT`), o passo 6 é pulado e
+o SmartScreen avisa na primeira execução — orientar: botão direito no ZIP →
+Propriedades → Desbloquear, **antes** de extrair.
 
 ## Particularidades do ambiente
 
