@@ -70,6 +70,13 @@ class Finding:
     message_user: str
     message_detail: str
     false_positives: str
+    por_que_importa: str = ""
+    """Por que isto e um achado -- o que ele levanta sobre o documento.
+
+    Vem da regra que o produziu; e o texto que o relatorio apresenta ao
+    analista junto do achado.
+    """
+
     evidence_ref: str | None = None
     nota_score: str | None = None
     """Anotacao da trilha de score (ex.: "absorvida pelo cluster X") -- spec 8.3."""

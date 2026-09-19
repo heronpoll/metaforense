@@ -40,6 +40,18 @@ class RuleSpec:
     message_user: str
     message_technical: str
     false_positives: str
+    por_que_importa: str = ""
+    """Por que isto é um achado -- o que ele levanta sobre o documento.
+
+    `message_user` diz *o que* foi encontrado e `false_positives` diz *quando
+    isso é normal*. Faltava a ponte entre os dois: por que aquilo merece a
+    atenção do analista. Sem ela o relatório informava o achado e, na linha
+    seguinte, explicava por que ele podia ser ignorado.
+
+    Escrito para quem não conhece a estrutura interna do PDF, e sempre dentro
+    da invariante 8 -- descreve o que o indício levanta, nunca conclui sobre o
+    documento.
+    """
     evidence: Callable[[NormalizedDocumentModel], EvidenceSpec] = sem_evidencia_extra
     requer_capacidade: tuple[str, str] | None = None
     """Capacidade de análise (domínio, atributo booleano) que a regra exige.

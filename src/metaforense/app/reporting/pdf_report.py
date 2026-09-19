@@ -174,9 +174,16 @@ def _secao_achados(
     for achado in disparadas:
         titulo = f"<b>{achado.rule_id}</b> — {achado.message_user}"
         elementos.append(Paragraph(titulo, estilos["corpo"]))
-        elementos.append(Paragraph(achado.message_detail, estilos["corpo"]))
-        normalidade = f"<i>Quando isso é normal:</i> {achado.false_positives}"
-        elementos.append(Paragraph(normalidade, estilos["legenda"]))
+        # O relatório dizia o que foi encontrado e, na linha seguinte, quando
+        # aquilo é normal -- de modo que ler a lista inteira não dizia nada
+        # sobre o documento. O que entra aqui é a ponte entre as duas coisas:
+        # por que o achado merece atenção. A ressalva de falso positivo
+        # continua disponível na tela de detalhe de cada achado.
+        if achado.por_que_importa:
+            porque = f"<i>Por que isso é um achado:</i> {achado.por_que_importa}"
+            elementos.append(Paragraph(porque, estilos["corpo"]))
+        condicao = f"Condição técnica: {achado.message_detail}"
+        elementos.append(Paragraph(condicao, estilos["legenda"]))
         impacto = f"Impacto no score: {achado.penalty_applied}"
         if achado.nota_score:
             impacto += f" ({achado.nota_score})"

@@ -55,6 +55,7 @@ def _finding_sem_disparo(
         message_user=rule.message_user,
         message_detail=rule.message_technical,
         false_positives=rule.false_positives,
+        por_que_importa=rule.por_que_importa,
         evidence_ref=None,
     )
 
@@ -107,6 +108,7 @@ def avaliar_regra(rule: RuleSpec, mnd: NormalizedDocumentModel) -> tuple[Finding
         message_user=_mensagem_com_paginas(rule.message_user, spec_evidencia.pages),
         message_detail=rule.message_technical,
         false_positives=rule.false_positives,
+        por_que_importa=rule.por_que_importa,
         evidence_ref=evidence_ref,
     )
     return finding, evidence
