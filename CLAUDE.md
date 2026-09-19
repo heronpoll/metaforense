@@ -113,7 +113,11 @@ ruff check .
 mypy --strict src/metaforense/domain
 mypy src/metaforense scripts
 
-# Corpus sintético de calibração
+# Analisar um documento pelo console, sem abrir a interface (homologação)
+python scripts/analisar.py "corpus_local/documento.pdf" --tipo fatura_consumo
+python scripts/analisar.py doc.pdf --pdf relatorio.pdf --json relatorio.json
+
+# Corpus sintético de calibração (gera em corpus/, fora do versionamento)
 python scripts/gerar_corpus.py --limpar
 python scripts/harvest_corpus.py --limpar
 
