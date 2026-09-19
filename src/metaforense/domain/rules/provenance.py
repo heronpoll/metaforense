@@ -306,6 +306,52 @@ PROV_008 = RuleSpec(
 )
 
 
+# ---------------------------------------------------------------------------
+# PROV-009 -- ferramenta de design, sem tipo que permita julgar
+# ---------------------------------------------------------------------------
+
+
+def _c_prov_009(mnd: NormalizedDocumentModel) -> bool:
+    """Produtor de design gráfico num tipo que não permite chamar isso de incompatível.
+
+    Cobre exatamente os casos que PROV-001 e PROV-002 não alcançam: tipo
+    "Não declarado" e tipo "Outro". Em ambos não há perfil contra o que
+    comparar, então a regra **relata o fato e não penaliza** -- peça gráfica,
+    material de divulgação e apresentação são legitimamente feitos nessas
+    ferramentas, e afirmar incompatibilidade sem saber o que o documento
+    deveria ser seria afirmar mais do que a análise sustenta.
+
+    A condição é escrita contra o perfil, e não contra uma lista de tipos,
+    para continuar correta se os perfis mudarem: se DESIGN_GRAFICO passar a
+    ser incompatível com algum tipo, PROV-001/002 assumem e esta se cala.
+    """
+    if ClasseProdutor.DESIGN_GRAFICO not in _classes_do_documento(mnd):
+        return False
+    perfil = perfil_de(mnd.tipo_declarado)
+    return ClasseProdutor.DESIGN_GRAFICO not in perfil.classes_incompativeis
+
+
+PROV_009 = RuleSpec(
+    id="PROV-009",
+    name="Documento produzido por ferramenta de design gráfico",
+    category="producao",
+    severity=Severidade.INFORMATIVA,
+    penalty=0,
+    evidence_class=ClasseEvidencia.B,
+    cluster=None,
+    requires=_EV,
+    condition=_c_prov_009,
+    evidence=lambda mnd: _ev(),
+    message_user="O documento foi produzido em uma ferramenta de design gráfico",
+    message_technical="classe_producer ou classe_creator == DESIGN_GRAFICO sem tipo comparável",
+    false_positives=(
+        "Peça gráfica, material de divulgação e apresentação são legitimamente feitos "
+        "nessas ferramentas. Por isso este achado não penaliza: sem saber o que o "
+        "documento deveria ser, a origem é um fato a registrar, não uma incompatibilidade"
+    ),
+)
+
+
 TODAS = (
     PROV_001,
     PROV_002,
@@ -315,4 +361,5 @@ TODAS = (
     PROV_006,
     PROV_007,
     PROV_008,
+    PROV_009,
 )

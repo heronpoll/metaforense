@@ -211,3 +211,23 @@ Com isso, torna-se impossível um documento sair como "Integridade elevada" tend
 **Saída disponível, se o responsável quiser endurecer isso:** `covers_whole_file` é, na prática, "o ByteRange termina no fim do arquivo" — cerca de 5 linhas que já temos os insumos para calcular (`byte_range[2] + byte_range[3]` contra o tamanho do arquivo, com a tolerância de 4 bytes já usada em `_TOLERANCIA_BYTE_RANGE`). Substituir a chamada ao pyHanko por esse cálculo removeria 8 pacotes do pacote distribuído e tornaria a invariante 9 **estrutural**, não apenas comportamental. Não foi feito porque altera o comportamento de uma análise já homologada, e isso é decisão do responsável, não do implementador.
 
 ---
+
+## DEC-15 — Eixo cego não pontua; tipo declarado passa a ser obrigatório
+
+**Data:** 19/09/2026
+
+**Contexto:** o relatório de homologação do `CONTA DE TELEFONE.pdf`, emitido pela aplicação, trouxe "Tipo declarado: Não declarado" e, no eixo de Procedência, **score 100 com a leitura "Procedência coerente, com observações"** — sobre um documento cuja seção de metadados, na página seguinte do mesmo relatório, informa "Criado por Canva". Três defeitos distintos convergiram:
+
+1. **Bug de UI (causa imediata).** `TipoDocumento` herda de `str`. O Qt guarda o dado do item do `QComboBox` como QVariant e `currentData()` devolve a string `"fatura_consumo"`, não o membro do enum. A propriedade `tipo_declarado` fazia `isinstance(dados, TipoDocumento)` e caía no fallback `NAO_DECLARADO`. **A escolha do analista era descartada em silêncio** — nenhuma análise feita pela interface jamais usou o tipo declarado.
+2. **Eixo cego reportando aprovação.** Sem o tipo, 6 das 8 regras de procedência ficam `NAO_AVALIADA`. As duas restantes não dispararam, a aritmética do score leu isso como 100 e o cap de faixa da DEC-10 apenas ajustou o texto. Invariante 6 violada na prática: dado ausente virou aprovação.
+3. **Fato conhecido e silenciado.** A classe do produtor é legível do metadado com ou sem tipo declarado. A aplicação sabia que o documento veio do Canva e não dizia nada na lista de achados.
+
+**Decisão (autorizada pelo responsável, com as duas recomendações aceitas):**
+
+- **PROV-009**, nova regra sem dependência de tipo: dispara quando o produtor é de design gráfico e o perfil do tipo declarado não permite chamar isso de incompatível — exatamente "Não declarado" e "Outro". **Severidade Informativa, penalidade 0**: peça gráfica e material de divulgação são legitimamente feitos nessas ferramentas, e afirmar incompatibilidade sem saber o que o documento deveria ser seria afirmar mais do que a análise sustenta. A condição é escrita contra o perfil, não contra uma lista de tipos, para continuar correta se os perfis mudarem.
+- **Regra de eixo:** regra de severidade CRÍTICA em `NAO_AVALIADA` cega o eixo. Se nada mais penalizou, o eixo sai como `NAO_AVALIADO`, sem score, com o motivo dizendo o que falta. Se algo penalizou, o eixo continua pontuando — esconder achado real atrás de "não avaliado" seria trocar um erro por outro — mas a faixa fica limitada a "moderada", nunca às duas faixas de tranquilidade. Achado informativo (penalidade 0) **não** resgata um eixo cego: contá-lo traria o 100 de volta com outra roupa.
+- **T1:** `NAO_DECLARADO` sai do seletor, que passa a abrir num placeholder. O botão de seleção **e** o arrastar-e-soltar ficam bloqueados até o analista declarar — bloquear só o botão deixaria o drop como rota de fuga.
+
+**Consequência sobre a homologação:** o teste feito pela interface rodou, por causa do defeito 1, sempre com "Não declarado" — ou seja, **sem o eixo de Procedência**. A validação que confirmou PROV-001 sobre o documento real foi a de console, com `--tipo fatura_consumo`. A homologação pela interface precisa ser refeita.
+
+---

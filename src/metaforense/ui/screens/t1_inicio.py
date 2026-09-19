@@ -20,8 +20,13 @@ from metaforense.domain.model.document_type import NOME_TIPO, TipoDocumento
 from metaforense.infra.toolchain.health import check_all
 from metaforense.ui.theme import colors
 
+_TEXTO_PLACEHOLDER = "— selecione o tipo —"
+
+# `NAO_DECLARADO` saiu da lista de propósito: sem o tipo, 6 das 8 verificações
+# de procedência ficam sem resposta e o eixo inteiro sai como não avaliado.
+# Deixar o analista seguir sem declarar produzia um relatório que dizia
+# "Procedência coerente, 100" sobre um documento feito em ferramenta de design.
 _ORDEM_TIPOS = (
-    TipoDocumento.NAO_DECLARADO,
     TipoDocumento.FATURA_CONSUMO,
     TipoDocumento.EXTRATO_BANCARIO,
     TipoDocumento.CONTRACHEQUE,
@@ -44,17 +49,35 @@ class AreaDeSolturaArquivo(QFrame):
     def __init__(self) -> None:
         super().__init__()
         self.setObjectName("cartao")
-        self.setAcceptDrops(True)
+        self.setAcceptDrops(False)
         self.setMinimumSize(720, 296)
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        titulo = QLabel("Arraste um PDF aqui")
-        titulo.setStyleSheet(f"font-size: 18px; font-weight: 600; color: {colors.TEXTO_PRIMARIO};")
-        subtitulo = QLabel("ou use o botão abaixo para selecionar o arquivo")
-        subtitulo.setStyleSheet(f"color: {colors.TEXTO_SECUNDARIO};")
-        layout.addWidget(titulo, alignment=titulo.alignment())
-        layout.addWidget(subtitulo, alignment=subtitulo.alignment())
+        self._titulo = QLabel()
+        self._subtitulo = QLabel()
+        self._subtitulo.setStyleSheet(f"color: {colors.TEXTO_SECUNDARIO};")
+        layout.addWidget(self._titulo, alignment=Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self._subtitulo, alignment=Qt.AlignmentFlag.AlignCenter)
+        self.definir_habilitado(False)
+
+    def definir_habilitado(self, habilitado: bool) -> None:
+        """Só aceita arquivo depois que o tipo foi declarado (DEC-15).
+
+        Bloquear o drop, e não apenas o botão, é o que impede que arrastar um
+        PDF contorne a declaração obrigatória.
+        """
+        self.setAcceptDrops(habilitado)
+        cor = colors.TEXTO_PRIMARIO if habilitado else colors.TEXTO_TERCIARIO
+        self._titulo.setStyleSheet(f"font-size: 18px; font-weight: 600; color: {cor};")
+        self._titulo.setText(
+            "Arraste um PDF aqui" if habilitado else "Declare primeiro o tipo do documento"
+        )
+        self._subtitulo.setText(
+            "ou use o botão abaixo para selecionar o arquivo"
+            if habilitado
+            else "o campo abaixo libera a seleção do arquivo"
+        )
 
     def dragEnterEvent(self, event: object) -> None:  # noqa: N802
         mime = event.mimeData()  # type: ignore[attr-defined]
@@ -91,13 +114,14 @@ class TelaInicio(QWidget):
         self._drop.arquivo_solto.connect(self._selecionar)
         layout.addWidget(self._drop)
 
-        layout.addLayout(self._seletor_de_tipo())
+        self._botao_selecionar = QPushButton("Selecionar arquivo")
+        self._botao_selecionar.setObjectName("primario")
+        self._botao_selecionar.setFixedWidth(220)
+        self._botao_selecionar.clicked.connect(self._abrir_dialogo)
 
-        botao = QPushButton("Selecionar arquivo")
-        botao.setObjectName("primario")
-        botao.setFixedWidth(220)
-        botao.clicked.connect(self._abrir_dialogo)
-        layout.addWidget(botao)
+        layout.addLayout(self._seletor_de_tipo())
+        layout.addWidget(self._botao_selecionar)
+        self._tipo_mudou()  # estado inicial: sem tipo declarado, seleção bloqueada
 
         cartoes = QHBoxLayout()
         for texto in ("Análise 100% local", "Original preservado", "Nada é armazenado"):
@@ -118,10 +142,12 @@ class TelaInicio(QWidget):
         self._atualizar_rodape()
 
     def _seletor_de_tipo(self) -> QHBoxLayout:
-        """Declaração do tipo -- habilita o eixo de Procedência (DEC-10).
+        """Declaração do tipo -- habilita o eixo de Procedência (DEC-10, DEC-15).
 
-        Sem ela a análise continua funcionando; o eixo apenas fica incompleto
-        e se declara como tal, em vez de aprovar por ausência de dado.
+        É obrigatória: enquanto o analista não escolher, não há como selecionar
+        arquivo. O eixo de Procedência pergunta se a origem é compatível com o
+        que o documento afirma ser, e essa pergunta não existe sem a segunda
+        metade.
         """
         linha = QHBoxLayout()
         rotulo = QLabel("Este documento deveria ser:")
@@ -131,20 +157,49 @@ class TelaInicio(QWidget):
         self._combo_tipo = QComboBox()
         self._combo_tipo.setMinimumWidth(300)
         self._combo_tipo.setMinimumHeight(38)
+        self._combo_tipo.addItem(_TEXTO_PLACEHOLDER, None)
         for tipo in _ORDEM_TIPOS:
             self._combo_tipo.addItem(NOME_TIPO[tipo], tipo)
+        self._combo_tipo.currentIndexChanged.connect(self._tipo_mudou)
         linha.addWidget(self._combo_tipo)
 
-        ajuda = QLabel("Informar o tipo permite verificar se a origem do arquivo é compatível.")
-        ajuda.setStyleSheet(f"color: {colors.TEXTO_TERCIARIO}; font-size: 11px;")
-        linha.addWidget(ajuda)
+        self._ajuda_tipo = QLabel()
+        self._ajuda_tipo.setStyleSheet(f"color: {colors.TEXTO_TERCIARIO}; font-size: 11px;")
+        linha.addWidget(self._ajuda_tipo)
         linha.addStretch()
         return linha
 
     @property
-    def tipo_declarado(self) -> TipoDocumento:
+    def tipo_declarado(self) -> TipoDocumento | None:
+        """O tipo escolhido, ou `None` enquanto o analista não escolheu.
+
+        `TipoDocumento` herda de `str`, e o Qt guarda o dado do item como
+        QVariant: `currentData()` devolve a *string* `"fatura_consumo"`, não o
+        membro do enum. Um `isinstance(dados, TipoDocumento)` seco falha aí e
+        descarta em silêncio a escolha do analista -- foi assim que uma
+        análise feita com o tipo declarado saiu no relatório como "Não
+        declarado". Por isso a string é reconvertida.
+        """
         dados = self._combo_tipo.currentData()
-        return dados if isinstance(dados, TipoDocumento) else TipoDocumento.NAO_DECLARADO
+        if isinstance(dados, TipoDocumento):
+            return dados
+        if isinstance(dados, str):
+            try:
+                return TipoDocumento(dados)
+            except ValueError:
+                return None
+        return None
+
+    def _tipo_mudou(self) -> None:
+        """Libera a seleção de arquivo apenas depois que o tipo foi declarado."""
+        declarado = self.tipo_declarado is not None
+        self._botao_selecionar.setEnabled(declarado)
+        self._drop.definir_habilitado(declarado)
+        self._ajuda_tipo.setText(
+            "Permite verificar se a origem do arquivo é compatível."
+            if declarado
+            else "Escolha o tipo para liberar a seleção do arquivo."
+        )
 
     def _atualizar_rodape(self) -> None:
         try:
@@ -163,4 +218,7 @@ class TelaInicio(QWidget):
             self._selecionar(caminho)
 
     def _selecionar(self, caminho: str) -> None:
-        self.arquivo_selecionado.emit(caminho, self.tipo_declarado)
+        tipo = self.tipo_declarado
+        if tipo is None:
+            return  # não deveria acontecer: sem tipo, botão e drop estão bloqueados
+        self.arquivo_selecionado.emit(caminho, tipo)

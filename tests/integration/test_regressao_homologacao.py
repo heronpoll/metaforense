@@ -179,6 +179,32 @@ def test_sem_tipo_declarado_o_achado_principal_fica_nao_avaliado(
 
     procedencia = score.eixo(EixoAnalise.PROCEDENCIA)
     assert procedencia is not None
-    assert procedencia.parcial, "o eixo precisa se declarar incompleto"
-    assert procedencia.faixa != FaixaClassificacao.INTEGRIDADE_ELEVADA
+    assert procedencia.faixa not in (
+        FaixaClassificacao.INTEGRIDADE_ELEVADA,
+        FaixaClassificacao.INTEGRIDADE_ELEVADA_COM_OBSERVACOES,
+    ), f"faixa obtida: {procedencia.faixa}"
     assert procedencia.motivo_nao_avaliado is not None
+
+
+def test_sem_tipo_declarado_a_origem_canva_ainda_aparece(fatura_forjada: Path) -> None:
+    """DEC-15: o produtor é legível do metadado com ou sem tipo declarado.
+
+    No relatório que motivou esta correção, a aplicação sabia que o documento
+    veio do Canva -- imprimia isso na seção de metadados -- e não dizia nada
+    na lista de achados, porque a única regra que olhava para a origem
+    dependia do tipo. PROV-009 cobre essa lacuna sem penalizar: sem saber o
+    que o documento deveria ser, a origem é um fato a registrar.
+    """
+    _, _, findings = _analisar(fatura_forjada, TipoDocumento.NAO_DECLARADO)
+
+    prov_009 = next(f for f in findings if f.rule_id == "PROV-009")
+    assert prov_009.status == StatusRegra.DISPARADA
+    assert prov_009.penalty_applied == 0, "não pode penalizar o que não tem como julgar"
+
+
+def test_com_tipo_declarado_prov_009_se_cala(fatura_forjada: Path) -> None:
+    """Com o tipo na mão, PROV-001 assume com peso próprio -- sem linha duplicada."""
+    _, _, findings = _analisar(fatura_forjada, TipoDocumento.FATURA_CONSUMO)
+
+    assert _disparou(findings, "PROV-001")
+    assert not _disparou(findings, "PROV-009")

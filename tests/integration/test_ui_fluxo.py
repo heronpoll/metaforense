@@ -48,3 +48,67 @@ def test_fluxo_da_selecao_ate_o_painel(
     working_dir = janela._ultimo_resultado.working_dir
     janela._orchestrator.purgar_apos_relatorio()
     qtbot.waitUntil(lambda: not working_dir.exists(), timeout=10_000)
+
+
+def test_selecao_bloqueada_ate_o_tipo_ser_declarado(qtbot: QtBot) -> None:
+    """DEC-15: sem tipo declarado nao ha como escolher arquivo.
+
+    O relatorio da homologacao saiu com "Tipo declarado: Nao declarado"
+    porque o campo era pulavel. Bloquear o botao *e* o arrastar-e-soltar e o
+    que fecha os dois caminhos.
+    """
+    tela = TelaInicio()
+    qtbot.addWidget(tela)
+
+    assert not tela._botao_selecionar.isEnabled()
+    assert not tela._drop.acceptDrops()
+    assert tela.tipo_declarado is None
+
+    indice = tela._combo_tipo.findData(TipoDocumento.FATURA_CONSUMO)
+    assert indice > 0, "o tipo precisa estar na lista"
+    tela._combo_tipo.setCurrentIndex(indice)
+
+    assert tela._botao_selecionar.isEnabled()
+    assert tela._drop.acceptDrops()
+    assert tela.tipo_declarado is TipoDocumento.FATURA_CONSUMO
+
+
+def test_nao_declarado_saiu_do_seletor(qtbot: QtBot) -> None:
+    """"Nao declarado" nao pode ser escolhivel: e o estado que cega o eixo."""
+    tela = TelaInicio()
+    qtbot.addWidget(tela)
+
+    assert tela._combo_tipo.findData(TipoDocumento.NAO_DECLARADO) == -1
+
+
+def test_tipo_escolhido_chega_intacto_ao_orquestrador(qtbot: QtBot) -> None:
+    """Regressao do bug que produziu "Tipo declarado: Nao declarado".
+
+    TipoDocumento herda de str; o Qt devolve currentData() como str pura, e a
+    checagem de tipo original descartava a escolha do analista sem avisar.
+    Todos os tipos do seletor precisam voltar como membro do enum.
+    """
+    tela = TelaInicio()
+    qtbot.addWidget(tela)
+
+    for indice in range(1, tela._combo_tipo.count()):
+        tela._combo_tipo.setCurrentIndex(indice)
+        obtido = tela.tipo_declarado
+        assert isinstance(obtido, TipoDocumento), (
+            f"indice {indice} ({tela._combo_tipo.itemText(indice)}) devolveu "
+            f"{obtido!r}, do tipo {type(obtido).__name__}"
+        )
+        assert obtido is not TipoDocumento.NAO_DECLARADO
+
+
+def test_sinal_emite_o_tipo_declarado(qtbot: QtBot, tmp_path: Path) -> None:
+    """O que a T1 emite e o que o orquestrador usa -- precisa ser o tipo escolhido."""
+    tela = TelaInicio()
+    qtbot.addWidget(tela)
+    tela._combo_tipo.setCurrentIndex(tela._combo_tipo.findData(TipoDocumento.EXTRATO_BANCARIO))
+
+    recebidos: list[object] = []
+    tela.arquivo_selecionado.connect(lambda c, t: recebidos.append(t))
+    tela._selecionar(str(tmp_path / "qualquer.pdf"))
+
+    assert recebidos == [TipoDocumento.EXTRATO_BANCARIO]
