@@ -89,16 +89,31 @@ def _secao_capa(elementos: Elementos, estilos: Estilos, pacote: ResultadoAnalise
     # esta tabela é o que impede que essa manchete esconda um eixo intacto ou
     # um eixo que não pôde ser avaliado (DEC-10).
     elementos.append(Paragraph("Eixos da análise", estilos["secao"]))
-    linhas_eixos: list[list[str]] = [["Eixo", "Score", "Leitura"]]
+    linhas_eixos: list[list[object]] = [["Eixo", "Score", "Leitura"]]
     for resultado in analise.score.eixos:
         if resultado.avaliado and resultado.score is not None:
-            linhas_eixos.append([NOME_EIXO[resultado.eixo], str(resultado.score), resultado.titulo])
+            # Num eixo parcial o score continua sendo a aritmetica das penalidades
+            # -- nenhuma regra disparou, entao ele pode ser 100 -- mas a faixa fica
+            # limitada. Sem dizer o que ficou em silencio, o par "100 / com
+            # observacoes" parece contraditorio; o motivo e o que o resolve.
+            leitura = resultado.titulo
+            if resultado.parcial and resultado.motivo_nao_avaliado:
+                leitura = f"{leitura}<br/><font size=8>{resultado.motivo_nao_avaliado}</font>"
+            linhas_eixos.append(
+                [
+                    Paragraph(NOME_EIXO[resultado.eixo], estilos["corpo"]),
+                    Paragraph(str(resultado.score), estilos["corpo"]),
+                    Paragraph(leitura, estilos["corpo"]),
+                ]
+            )
         else:
             linhas_eixos.append(
                 [
-                    NOME_EIXO[resultado.eixo],
-                    "—",
-                    resultado.motivo_nao_avaliado or "Não avaliado",
+                    Paragraph(NOME_EIXO[resultado.eixo], estilos["corpo"]),
+                    Paragraph("—", estilos["corpo"]),
+                    Paragraph(
+                        resultado.motivo_nao_avaliado or "Não avaliado", estilos["corpo"]
+                    ),
                 ]
             )
     tabela_eixos = Table(linhas_eixos, colWidths=[5 * cm, 2 * cm, 9 * cm])
